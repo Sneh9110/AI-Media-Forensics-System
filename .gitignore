@@ -82,8 +82,8 @@ tmp/
 *.bak
 
 # Media files (uploads/analysis)
-uploads/
-analyses/
+/uploads/
+/analyses/
 
 # OS
 Thumbs.db
