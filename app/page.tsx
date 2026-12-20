@@ -32,8 +32,8 @@ export default function HomePage() {
               Detect AI-Generated Media with <span className="text-primary">Advanced Forensics</span>
             </h2>
             <p className="text-xl text-muted-foreground mb-8 text-pretty">
-              Professional-grade tool for law enforcement, journalists, and researchers to verify the authenticity of
-              images and videos using cutting-edge machine learning technology.
+              Deep learning and signal-level forensics to help journalists, researchers and reviewers check the authenticity of
+              images and videos - with calibrated confidence and visual evidence.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link href="/upload">
@@ -42,10 +42,12 @@ export default function HomePage() {
                   Start Analysis
                 </Button>
               </Link>
-              <Button size="lg" variant="outline">
-                <Eye className="mr-2 h-5 w-5" />
-                View Demo
-              </Button>
+              <Link href="/forensic-analysis">
+                <Button size="lg" variant="outline">
+                  <Eye className="mr-2 h-5 w-5" />
+                  How it works
+                </Button>
+              </Link>
             </div>
           </div>
         </div>
@@ -65,8 +67,8 @@ export default function HomePage() {
               </CardHeader>
               <CardContent>
                 <CardDescription>
-                  Combines spatial residual analysis, frequency domain detection, and metadata examination for
-                  comprehensive authenticity verification.
+                  Two fine-tuned EfficientNet-B0 networks (whole image + faces) with an FFT frequency branch, backed by
+                  ELA, sensor-noise residual and metadata forensics.
                 </CardDescription>
               </CardContent>
             </Card>
@@ -80,8 +82,8 @@ export default function HomePage() {
               </CardHeader>
               <CardContent>
                 <CardDescription>
-                  Interactive heatmaps highlight suspicious regions in uploaded media, providing clear visual evidence
-                  of potential manipulation.
+                  Grad-CAM heatmaps from the trained model show which regions drove the AI-generated score, overlaid on
+                  your original image.
                 </CardDescription>
               </CardContent>
             </Card>
@@ -95,7 +97,7 @@ export default function HomePage() {
               </CardHeader>
               <CardContent>
                 <CardDescription>
-                  Fast analysis with real-time progress tracking and detailed logs of each detection step for complete
+                  Images are analysed in seconds; every pipeline step is logged with its real timing for complete
                   transparency.
                 </CardDescription>
               </CardContent>
@@ -105,13 +107,13 @@ export default function HomePage() {
               <CardHeader>
                 <CardTitle className="flex items-center text-foreground">
                   <Users className="mr-2 h-5 w-5 text-chart-4" />
-                  Professional Reports
+                  Exportable Reports
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <CardDescription>
-                  Generate comprehensive PDF reports with metadata, analysis results, and visualizations suitable for
-                  legal and professional use.
+                  Export the full engine report (scores, evidence, hashes, metadata) as JSON or CSV for documentation
+                  and review.
                 </CardDescription>
               </CardContent>
             </Card>
@@ -120,13 +122,13 @@ export default function HomePage() {
               <CardHeader>
                 <CardTitle className="flex items-center text-foreground">
                   <Shield className="mr-2 h-5 w-5 text-chart-5" />
-                  Secure Processing
+                  Integrity & Validation
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <CardDescription>
-                  Enterprise-grade security with file sanitization, size limits, and malicious content scanning for safe
-                  analysis.
+                  Files are validated by type and size, hashed (MD5 / SHA-256) for chain of custody, and decoded in an
+                  isolated Python service.
                 </CardDescription>
               </CardContent>
             </Card>
@@ -140,8 +142,8 @@ export default function HomePage() {
               </CardHeader>
               <CardContent>
                 <CardDescription>
-                  Support for images (JPG, PNG) and videos (MP4, MOV, AVI) with specialized detection algorithms for
-                  each media type.
+                  Images (JPG, PNG, WebP) and videos (MP4, MOV, AVI, WebM); videos are scored frame-by-frame with the
+                  image and face models.
                 </CardDescription>
               </CardContent>
             </Card>

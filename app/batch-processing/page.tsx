@@ -1,146 +1,135 @@
 "use client"
 
-import { useState } from "react"
-import { ArrowLeft, BarChart3 } from "lucide-react"
+import { useRef, useState } from "react"
+import Link from "next/link"
+import { CheckCircle2, Loader2, Upload, XCircle } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { BatchUploadModal } from "@/components/batch-upload-modal"
-import { BatchProgressTracker } from "@/components/batch-progress-tracker"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import Link from "next/link"
-import type { BatchJob } from "@/lib/batch-processor"
+import { Progress } from "@/components/ui/progress"
+import { PageShell } from "@/components/page-shell"
 
-export default function BatchProcessingPage() {
-  const [activeBatch, setActiveBatch] = useState<BatchJob | null>(null)
-  const [batchHistory, setBatchHistory] = useState<BatchJob[]>([])
-  const [isModalOpen, setIsModalOpen] = useState(false)
-
-  const handleBatchCreated = (batch: BatchJob) => {
-    setActiveBatch(batch)
-    setBatchHistory((prev) => [batch, ...prev])
-  }
-
-  const handleCancelBatch = () => {
-    if (activeBatch) {
-      setActiveBatch(null)
-    }
-  }
-
-  return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link href="/upload">
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </Link>
-            <div className="flex items-center space-x-2">
-              <BarChart3 className="h-6 w-6 text-primary" />
-              <div>
-                <h1 className="text-xl font-bold text-foreground">Batch Processing</h1>
-                <p className="text-xs text-muted-foreground">Analyze multiple images in parallel</p>
-              </div>
-            </div>
-          </div>
-          <BatchUploadModal open={isModalOpen} onOpenChange={setIsModalOpen} onBatchCreated={handleBatchCreated} />
-        </div>
-      </header>
-
-      <main className="container mx-auto px-4 py-8">
-        {/* Active Batch */}
-        {activeBatch ? (
-          <Tabs defaultValue="progress" className="w-full">
-            <TabsList className="grid w-full grid-cols-2 max-w-xs">
-              <TabsTrigger value="progress">Active Batch</TabsTrigger>
-              <TabsTrigger value="history">History</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="progress" className="mt-6">
-              <BatchProgressTracker
-                batch={activeBatch}
-                onCancel={handleCancelBatch}
-                onPause={() => {
-                  if (activeBatch) {
-                    setActiveBatch({ ...activeBatch, status: "pending" })
-                  }
-                }}
-              />
-            </TabsContent>
-
-            <TabsContent value="history" className="mt-6">
-              <HistoryView batches={batchHistory} onSelectBatch={setActiveBatch} />
-            </TabsContent>
-          </Tabs>
-        ) : (
-          <div className="grid gap-6">
-            {/* Empty State */}
-            <Card>
-              <CardContent className="pt-12 pb-12 text-center">
-                <BarChart3 className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
-                <h3 className="text-lg font-semibold mb-2">No Active Batch</h3>
-                <p className="text-sm text-muted-foreground mb-6">
-                  Create a new batch job to start processing multiple images in parallel
-                </p>
-                <BatchUploadModal open={isModalOpen} onOpenChange={setIsModalOpen} onBatchCreated={handleBatchCreated} />
-              </CardContent>
-            </Card>
-
-            {/* Batch History */}
-            {batchHistory.length > 0 && (
-              <div>
-                <h2 className="text-lg font-semibold mb-4">Recent Batches</h2>
-                <HistoryView batches={batchHistory} onSelectBatch={setActiveBatch} />
-              </div>
-            )}
-          </div>
-        )}
-      </main>
-    </div>
-  )
+type Item = {
+  file: File
+  status: "queued" | "running" | "done" | "failed"
+  id?: string
+  prediction?: string
+  confidence?: number
+  error?: string
 }
 
-// Batch History Component
-function HistoryView({
-  batches,
-  onSelectBatch,
-}: {
-  batches: BatchJob[]
-  onSelectBatch: (batch: BatchJob) => void
-}) {
-  if (batches.length === 0) {
-    return (
-      <Card>
-        <CardContent className="pt-6 text-center text-sm text-muted-foreground">
-          No batch history yet
-        </CardContent>
-      </Card>
-    )
+const COLORS: Record<string, string> = {
+  real: "bg-green-500/15 text-green-500",
+  synthetic: "bg-red-500/15 text-red-500",
+  uncertain: "bg-yellow-500/15 text-yellow-500",
+}
+
+/** Batch mode: files are sent one by one to the same /api/analyze endpoint. */
+export default function BatchProcessingPage() {
+  const [items, setItems] = useState<Item[]>([])
+  const [running, setRunning] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+
+  const update = (i: number, patch: Partial<Item>) =>
+    setItems((prev) => prev.map((it, j) => (j === i ? { ...it, ...patch } : it)))
+
+  const run = async () => {
+    setRunning(true)
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].status === "done") continue
+      update(i, { status: "running" })
+      try {
+        const fd = new FormData()
+        fd.append("file", items[i].file)
+        const res = await fetch("/api/analyze", { method: "POST", body: fd })
+        const body = await res.json()
+        if (!res.ok) throw new Error(body.error ?? res.statusText)
+        const a = body.result?.authenticity
+        update(i, { status: "done", id: body.id, prediction: a?.prediction, confidence: a?.confidence })
+      } catch (e: any) {
+        update(i, { status: "failed", error: e.message })
+      }
+    }
+    setRunning(false)
   }
 
+  const done = items.filter((i) => i.status === "done" || i.status === "failed").length
+
   return (
-    <div className="space-y-3">
-      {batches.map((batch) => (
-        <Card key={batch.id} className="cursor-pointer hover:bg-accent/50 transition-colors">
-          <CardContent className="pt-4 pb-4">
-            <div className="flex items-center justify-between">
-              <div className="flex-1" onClick={() => onSelectBatch(batch)}>
-                <h3 className="font-semibold">{batch.name}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {batch.totalFiles} files • {batch.processedFiles} processed • {new Date(batch.createdAt).toLocaleString()}
-                </p>
-              </div>
-              <div className="text-right">
-                <div className="text-2xl font-bold text-primary">{Math.round(batch.progress)}%</div>
-                <p className="text-xs text-muted-foreground capitalize">{batch.status}</p>
-              </div>
-            </div>
+    <PageShell title="Batch Analysis" subtitle="Analyse many images or videos in one go">
+      <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-foreground">Select files</CardTitle>
+            <CardDescription>JPEG, PNG, WebP images (≤20 MB) and MP4, MOV, AVI, WebM videos (≤100 MB)</CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            <input
+              ref={input}
+              type="file"
+              multiple
+              accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm"
+              className="hidden"
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? [])
+                setItems((prev) => [...prev, ...files.map((file) => ({ file, status: "queued" as const }))])
+                e.target.value = ""
+              }}
+            />
+            <Button variant="outline" onClick={() => input.current?.click()} disabled={running}>
+              <Upload className="mr-2 h-4 w-4" /> Add files
+            </Button>
+            <Button onClick={run} disabled={running || !items.some((i) => i.status === "queued" || i.status === "failed")}>
+              {running && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Analyse {items.length} file(s)
+            </Button>
+            <Button variant="ghost" onClick={() => setItems([])} disabled={running}>
+              Clear
+            </Button>
           </CardContent>
         </Card>
-      ))}
-    </div>
+
+        {items.length > 0 && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-foreground">
+                Progress {done}/{items.length}
+              </CardTitle>
+              <Progress value={(done / items.length) * 100} className="h-2" />
+            </CardHeader>
+            <CardContent className="divide-y divide-border">
+              {items.map((it, i) => (
+                <div key={i} className="flex items-center justify-between gap-4 py-3 text-sm">
+                  <div className="flex min-w-0 items-center gap-2">
+                    {it.status === "running" ? (
+                      <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    ) : it.status === "done" ? (
+                      <CheckCircle2 className="h-4 w-4 text-green-500" />
+                    ) : it.status === "failed" ? (
+                      <XCircle className="h-4 w-4 text-red-500" />
+                    ) : (
+                      <span className="h-4 w-4 rounded-full border border-border" />
+                    )}
+                    <span className="truncate text-foreground">{it.file.name}</span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    {it.prediction && (
+                      <Badge className={COLORS[it.prediction]}>
+                        {it.prediction} · {Math.round((it.confidence ?? 0) * 100)}%
+                      </Badge>
+                    )}
+                    {it.error && <span className="max-w-xs truncate text-red-500">{it.error}</span>}
+                    {it.id && it.status === "done" && (
+                      <Link href={`/analysis/${it.id}`} className="text-primary underline">
+                        report
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </PageShell>
   )
 }

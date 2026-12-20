@@ -8,7 +8,7 @@ import { AnalysisResult } from "./database"
 export interface FavoriteAnalysis {
   analysisId: string
   fileName: string
-  prediction: 'real' | 'synthetic'
+  prediction: 'real' | 'synthetic' | 'uncertain'
   confidence: number
   addedAt: string
   notes?: string

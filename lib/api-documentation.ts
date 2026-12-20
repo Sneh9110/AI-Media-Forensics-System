@@ -45,19 +45,20 @@ export const API_ENDPOINTS: APIEndpoint[] = [
         name: 'file',
         type: 'FormData (File)',
         required: true,
-        description: 'The image or video file to analyze (JPG, PNG, MP4, MOV, AVI)',
+        description: 'Image (JPG, PNG, WebP; max 20MB) or video (MP4, MOV, AVI, WebM; max 100MB)',
       },
     ],
     response: {
       status: 200,
-      description: 'Analysis started successfully',
+      description: 'Analysis completed; full engine report is stored and returned in result.forensics',
       example: {
         id: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-        status: 'processing',
-        message: 'High-accuracy ensemble AI detection started',
-        enhancedDetectionEnabled: true,
-        airiaAgentEnabled: true,
-        ensembleSystemEnabled: true,
+        status: 'completed',
+        result: {
+          authenticity: { prediction: 'synthetic', confidence: 0.93, syntheticProbability: 0.93, modelVersion: 'engine-2.0.0' },
+          heatmapSource: 'gradcam',
+          forensics: { scores: { ai_generation: 0.93, face_deepfake: null }, evidence: ['...'] },
+        },
       },
     },
     errors: [

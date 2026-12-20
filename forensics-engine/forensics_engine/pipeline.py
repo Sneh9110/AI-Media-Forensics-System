@@ -1,0 +1,227 @@
+"""End-to-end analysis: decode -> classical forensics -> deep models -> verdict."""
+from __future__ import annotations
+
+import io
+import os
+import tempfile
+import time
+
+import cv2
+import numpy as np
+from PIL import Image, ImageOps
+
+from . import classical
+from .detector import Detector
+from .faces import FaceAnalyzer
+
+ENGINE_VERSION = "2.0.0"
+UNCERTAIN_BAND = (0.40, 0.60)   # P(synthetic) inside this band -> "uncertain"
+MAX_ANALYSIS_SIDE = 2048        # classical forensics run on at most this resolution
+VIDEO_FRAMES = 16
+
+
+class _Timer:
+    def __init__(self, timings: dict, key: str):
+        self.timings, self.key = timings, key
+
+    def __enter__(self):
+        self.t = time.perf_counter()
+
+    def __exit__(self, *a):
+        self.timings[self.key] = round((time.perf_counter() - self.t) * 1000, 1)
+
+
+def combine(p_image: float | None, p_face: float | None) -> float | None:
+    """
+    Decision rule: media is as suspicious as its most suspicious evidence.
+    A real photo with a GAN face pasted in should be flagged even if the rest
+    of the image looks natural, so we take the max of the available models.
+    """
+    vals = [p for p in (p_image, p_face) if p is not None]
+    return max(vals) if vals else None
+
+
+def verdict(p_synth: float | None, ai_signatures: list[str]) -> tuple[str, float, list[str]]:
+    if ai_signatures:
+        return "synthetic", max(0.95, p_synth or 0.0), [
+            "Metadata names an AI image generator - treated as decisive evidence."]
+    if p_synth is None:
+        return "uncertain", 0.0, [
+            "No trained deep learning model is loaded, so no authenticity verdict is given. "
+            "Classical forensic evidence is shown below."]
+    lo, hi = UNCERTAIN_BAND
+    if lo <= p_synth <= hi:
+        return "uncertain", round(max(p_synth, 1 - p_synth), 4), [
+            f"Synthetic probability {p_synth:.2f} is inside the uncertainty band {lo}-{hi}."]
+    pred = "synthetic" if p_synth > hi else "real"
+    return pred, p_synth if pred == "synthetic" else 1 - p_synth, []
+
+
+class ForensicsPipeline:
+    def __init__(self, detector: Detector | None = None, faces: FaceAnalyzer | None = None):
+        self.detector = detector or Detector()
+        self.faces = faces or FaceAnalyzer()
+
+    def models_info(self) -> dict:
+        return {"image": self.detector.info(), "face": self.faces.detector.info()}
+
+    # ------------------------------------------------------------------ image
+    def analyze_image(self, raw: bytes) -> dict:
+        t0 = time.perf_counter()
+        tm: dict = {}
+
+        with _Timer(tm, "decode"):
+            img = Image.open(io.BytesIO(raw))
+            img.load()
+            rgb_img = ImageOps.exif_transpose(img).convert("RGB")
+        with _Timer(tm, "metadata"):
+            metadata = classical.metadata_analysis(img, raw)
+
+        work = rgb_img
+        if max(work.size) > MAX_ANALYSIS_SIDE:
+            work = work.copy()
+            work.thumbnail((MAX_ANALYSIS_SIDE, MAX_ANALYSIS_SIDE), Image.LANCZOS)
+        rgb = np.ascontiguousarray(np.asarray(work))
+
+        with _Timer(tm, "ela"):
+            ela = classical.ela_analysis(rgb)
+        with _Timer(tm, "noise_residual"):
+            noise = classical.noise_analysis(rgb)
+        with _Timer(tm, "frequency"):
+            freq = classical.frequency_analysis(rgb)
+        with _Timer(tm, "faces"):
+            faces = self.faces.analyze(rgb)
+
+        model_out = None
+        if self.detector.available:
+            with _Timer(tm, "image_model"):
+                model_out = self.detector.predict(rgb_img, with_cam=True)
+
+        p_img = model_out["synthetic_probability"] if model_out else None
+        p_face = faces["max_face_probability"]
+        p = combine(p_img, p_face)
+        prediction, confidence, reasons = verdict(p, metadata["ai_signatures"])
+
+        evidence = list(reasons)
+        if p_img is not None:
+            evidence.append(f"Image model (ForensicNet): P(AI-generated) = {p_img:.2f}")
+        if faces["faces_found"]:
+            if p_face is not None:
+                evidence.append(f"{faces['faces_found']} face(s) found; face model max P(fake) = {p_face:.2f}")
+            else:
+                evidence.append(f"{faces['faces_found']} face(s) found (face model not loaded)")
+        evidence += metadata["findings"]
+        if freq["periodic_artifact_flag"]:
+            evidence.append(f"{freq['spectral_peak_count']} isolated spectral peaks (possible up-sampling artifacts)")
+        if noise["low_noise_flag"]:
+            evidence.append("Very weak sensor-noise residual (smooth, camera-noise-free image)")
+        if ela["outlier_block_ratio"] > 0.05:
+            evidence.append(f"{ela['outlier_block_ratio']:.0%} of blocks have abnormal ELA error (possible local edits)")
+
+        use_cam = bool(model_out and "gradcam" in model_out)
+        tm["total"] = round((time.perf_counter() - t0) * 1000, 1)
+        return {
+            "engine_version": ENGINE_VERSION,
+            "media_type": "image",
+            "prediction": prediction,
+            "confidence": round(float(confidence), 4),
+            "synthetic_probability": None if p is None else round(p, 4),
+            "scores": {
+                "ai_generation": None if p_img is None else round(p_img, 4),
+                "face_deepfake": p_face,
+                "manipulation_heuristic": round(0.5 * ela["inconsistency"] + 0.5 * noise["inconsistency"], 4),
+                "ela_inconsistency": ela["inconsistency"],
+                "noise_inconsistency": noise["inconsistency"],
+                "noise_residual_level": noise["residual_level"],
+                "frequency_high_energy": freq["high_freq_energy"],
+                "spectral_peaks": freq["spectral_peak_count"],
+                "metadata_ai_signature": bool(metadata["ai_signatures"]),
+            },
+            "models": self.models_info() | ({"image_tiles": model_out["tile_probabilities"]} if model_out else {}),
+            "heatmap": {"source": "gradcam" if use_cam else "ela",
+                        "grid": model_out["gradcam"] if use_cam else ela["map"]},
+            "faces": faces["faces"],
+            "evidence": evidence,
+            "metadata": metadata,
+            "ela": {k: v for k, v in ela.items() if k != "map"},
+            "noise": {k: v for k, v in noise.items() if k != "map"},
+            "frequency": freq,
+            "timings_ms": tm,
+        }
+
+    # ------------------------------------------------------------------ video
+    def analyze_video(self, raw: bytes, suffix: str = ".mp4", n_frames: int = VIDEO_FRAMES) -> dict:
+        """Score evenly sampled frames with the image + face models and aggregate."""
+        t0 = time.perf_counter()
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as f:
+            f.write(raw)
+            path = f.name
+        try:
+            cap = cv2.VideoCapture(path)
+            total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 0
+            fps = cap.get(cv2.CAP_PROP_FPS) or 0.0
+            w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            if total <= 0:
+                raise ValueError("Could not read video frames (unsupported codec?)")
+            frames = []
+            for i in np.linspace(0, total - 1, min(n_frames, total)).astype(int):
+                cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
+                ok, fr = cap.read()
+                if ok:
+                    frames.append((int(i), np.ascontiguousarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB))))
+            cap.release()
+        finally:
+            os.unlink(path)
+        if not frames:
+            raise ValueError("No decodable frames")
+
+        per_frame = []
+        for i, fr in frames:
+            e = {"frame": i, "time_s": round(i / fps, 2) if fps else None}
+            if self.detector.available:
+                e["image_probability"] = round(
+                    self.detector.predict(Image.fromarray(fr), with_cam=False)["synthetic_probability"], 4)
+            fa = self.faces.analyze(fr)
+            e["faces_found"] = fa["faces_found"]
+            e["face_probability"] = fa["max_face_probability"]
+            e["synthetic_probability"] = combine(e.get("image_probability"), e["face_probability"])
+            per_frame.append(e)
+
+        probs = [f["synthetic_probability"] for f in per_frame if f["synthetic_probability"] is not None]
+        p = float(np.mean(probs)) if probs else None
+        prediction, confidence, reasons = verdict(p, [])
+        mid = frames[len(frames) // 2][1]
+        freq = classical.frequency_analysis(mid)
+        noise = classical.noise_analysis(mid)
+        face_frames = sum(1 for f in per_frame if f["faces_found"])
+
+        evidence = reasons + [
+            f"{len(per_frame)} frames analysed; {face_frames} contained faces.",
+            "Video score = mean over frames of max(image-model, face-model) probability."]
+        if probs:
+            evidence.append(f"Most suspicious frame: P = {max(probs):.2f}; least: {min(probs):.2f}")
+
+        return {
+            "engine_version": ENGINE_VERSION,
+            "media_type": "video",
+            "prediction": prediction,
+            "confidence": round(float(confidence), 4),
+            "synthetic_probability": None if p is None else round(p, 4),
+            "scores": {
+                "ai_generation": p,
+                "frame_max": round(max(probs), 4) if probs else None,
+                "frame_std": round(float(np.std(probs)), 4) if probs else None,
+                "noise_inconsistency": noise["inconsistency"],
+                "frequency_high_energy": freq["high_freq_energy"],
+                "spectral_peaks": freq["spectral_peak_count"],
+            },
+            "models": self.models_info(),
+            "video": {"frames_total": total, "fps": round(fps, 2), "width": w, "height": h,
+                      "duration_s": round(total / fps, 2) if fps else None, "frames_analyzed": per_frame},
+            "metadata": {"width": w, "height": h},
+            "heatmap": {"source": "none", "grid": None},
+            "evidence": evidence,
+            "frequency": freq,
+            "noise": {k: v for k, v in noise.items() if k != "map"},
+            "timings_ms": {"total": round((time.perf_counter() - t0) * 1000, 1)},
+        }

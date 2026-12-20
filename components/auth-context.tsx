@@ -261,7 +261,7 @@ export function useAuthTokens() {
   useEffect(() => {
     const access = localStorage.getItem("accessToken")
     const refresh = localStorage.getItem("refreshToken")
-    setTokens({ access, refresh })
+    setTokens({ access: access ?? undefined, refresh: refresh ?? undefined })
   }, [])
 
   return tokens

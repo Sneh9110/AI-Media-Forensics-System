@@ -12,8 +12,9 @@ interface HeatmapData {
   fileName: string
   imageUrl: string
   heatmapData: number[][]
-  prediction: "real" | "synthetic"
+  prediction: "real" | "synthetic" | "uncertain"
   confidence: number
+  source?: "gradcam" | "ela" | "none"
 }
 
 export default function HeatmapPage() {
@@ -42,40 +43,17 @@ export default function HeatmapPage() {
         const heatmapData: HeatmapData = {
           id: analysis.id,
           fileName: analysis.fileName,
-          imageUrl: "/sample-image-for-forensic-analysis.jpg", // In real app, this would be the uploaded file URL
+          imageUrl: `/api/media/${analysis.id}`,
           heatmapData: analysis.heatmapData,
           prediction: analysis.authenticity.prediction,
           confidence: analysis.authenticity.confidence,
+          source: analysis.heatmapSource,
         }
 
         setHeatmapData(heatmapData)
       } catch (error) {
         console.error("Failed to fetch heatmap data:", error)
-        // Fallback to demo data
-        const mockHeatmap: number[][] = []
-        for (let y = 0; y < 50; y++) {
-          const row: number[] = []
-          for (let x = 0; x < 80; x++) {
-            const centerX = 40
-            const centerY = 25
-            const distance = Math.sqrt((x - centerX) ** 2 + (y - centerY) ** 2)
-            const maxDistance = 30
-            const suspicion = Math.max(0, 1 - distance / maxDistance) * Math.random() * 0.8
-            row.push(suspicion)
-          }
-          mockHeatmap.push(row)
-        }
-
-        const mockData: HeatmapData = {
-          id: analysisId,
-          fileName: "sample_demo.jpg",
-          imageUrl: "/sample-image-for-forensic-analysis.jpg",
-          heatmapData: mockHeatmap,
-          prediction: Math.random() > 0.5 ? "synthetic" : "real",
-          confidence: 0.75 + Math.random() * 0.2,
-        }
-
-        setHeatmapData(mockData)
+        setHeatmapData(null)
       } finally {
         setIsLoading(false)
       }
@@ -134,7 +112,9 @@ export default function HeatmapPage() {
           <div className="mb-8">
             <h2 className="text-3xl font-bold text-foreground mb-2">Interactive Heatmap: {heatmapData.fileName}</h2>
             <p className="text-muted-foreground">
-              Explore suspicious regions detected by our AI forensics model with interactive controls
+              {heatmapData.source === "gradcam"
+                ? "Grad-CAM: regions that most increased the deep learning model's 'AI-generated' score"
+                : "Error Level Analysis map: regions that re-compress differently from the rest of the image"}
             </p>
           </div>
 
