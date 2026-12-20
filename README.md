@@ -27,8 +27,8 @@ Upload an image or video → the **forensics engine** (Python, PyTorch) returns:
 | Home and upload | Report with Grad-CAM heatmap |
 |---|---|
 | ![Home page](docs/screenshots/home.png) | ![Analysis report](docs/screenshots/report.png) |
-| **Per-face scores** | **History** |
-| ![Face boxes](docs/screenshots/report-faces.png) | ![History](docs/screenshots/history.png) |
+| **History** | **Method** |
+| ![History](docs/screenshots/history.png) | ![Method page](docs/screenshots/method.png) |
 
 *Screenshots were taken with an untrained placeholder model, so every score reads about 51% (inconclusive).
 Replace them after training.*
