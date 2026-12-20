@@ -60,7 +60,7 @@ export default function Home() {
             </p>
             <div className="mt-8 max-w-2xl">
               <HeroUploader />
-              <p className="mt-3 text-sm text-graphite">
+              <p className="mt-2 text-sm text-graphite">
                 Many files at once? Use{" "}
                 <Link href="/batch-processing" className="text-ink underline underline-offset-4">
                   batch analysis

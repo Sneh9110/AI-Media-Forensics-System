@@ -100,14 +100,19 @@ export function VerdictPanel({ analysis }: { analysis: AnalysisResult }) {
   const v = VERDICT_COPY[auth.prediction] ?? VERDICT_COPY.uncertain
   const s = r.scores ?? {}
   const noModel = !r.models?.image?.available && !r.models?.face?.available
+  const byMetadata = !!s.metadata_ai_signature
   return (
     <div className="sheet p-6">
       <p className={`display text-[2.75rem] ${v.color}`}>{v.word}</p>
-      <p className="mt-3 text-ink">{v.sentence}</p>
+      <p className="mt-3 text-ink">
+        {byMetadata
+          ? "Decided by the file's metadata, which names an AI image generator. The networks' own score is shown below for reference."
+          : v.sentence}
+      </p>
       <VerdictScale p={r.synthetic_probability} image={s.ai_generation} face={s.face_deepfake} />
       <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-rule pt-4 text-sm">
         <div>
-          <dt className="text-graphite">Probability of AI generation</dt>
+          <dt className="text-graphite">{byMetadata ? "Networks' probability" : "Probability of AI generation"}</dt>
           <dd className="font-mono text-lg text-ink">{pct(r.synthetic_probability)}</dd>
         </div>
         <div>

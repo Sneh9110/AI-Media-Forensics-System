@@ -59,17 +59,6 @@ export default function LoginPage() {
 
           <LoginForm />
 
-          {/* Info Cards */}
-          <div className="grid grid-cols-2 gap-3 mt-8">
-            <Card className="p-4 bg-white/50 backdrop-blur-sm border-white/20">
-              <p className="text-2xl font-bold text-primary">97%</p>
-              <p className="text-xs text-muted-foreground">Detection Accuracy</p>
-            </Card>
-            <Card className="p-4 bg-white/50 backdrop-blur-sm border-white/20">
-              <p className="text-2xl font-bold text-primary">474ms</p>
-              <p className="text-xs text-muted-foreground">Avg Processing</p>
-            </Card>
-          </div>
         </div>
       </div>
 
