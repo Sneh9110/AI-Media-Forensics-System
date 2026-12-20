@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+data/database.json
+data/uploads
+**/__pycache__
+**/*.pyc
+forensics-engine/training/kaggle
+*.log
+.env*
+!.env.local.example

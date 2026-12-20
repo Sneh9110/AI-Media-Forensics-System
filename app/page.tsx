@@ -157,8 +157,8 @@ export default function HomePage() {
           <div className="max-w-2xl mx-auto">
             <h3 className="text-3xl font-bold text-foreground mb-6">Ready to Verify Media Authenticity?</h3>
             <p className="text-lg text-muted-foreground mb-8">
-              Join law enforcement agencies, news organizations, and research institutions using our advanced AI
-              detection technology.
+              Upload an image or a video and get a verdict, a confidence score, a Grad-CAM heatmap and the forensic
+              evidence behind it.
             </p>
             <Link href="/upload">
               <Button size="lg" className="pulse-glow">
@@ -174,7 +174,7 @@ export default function HomePage() {
       <footer className="border-t border-border bg-card/30 py-8 px-4">
         <div className="container mx-auto text-center">
           <p className="text-muted-foreground">
-            © 2024 AI Media Forensics. Professional tool for detecting synthetic media content.
+            © 2026 AI Media Forensics · Sneh Brahmbhatt · Open-source research project for detecting synthetic media.
           </p>
         </div>
       </footer>

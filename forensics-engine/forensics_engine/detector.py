@@ -38,9 +38,8 @@ class GradCAM:
         logits.sum().backward()  # gradient w.r.t. the "synthetic" logit
         w = self.grads.mean(dim=(2, 3), keepdim=True)
         cam = torch.relu((w * self.acts).sum(dim=1))  # B x h x w
-        # min-max scale per tile (as in pytorch-grad-cam) so relative structure is visible
-        lo = cam.amin(dim=(1, 2), keepdim=True)
-        cam = (cam - lo) / (cam.amax(dim=(1, 2), keepdim=True) - lo + 1e-8)
+        # raw (un-normalised) maps: tiles are blended and min-max scaled together later,
+        # so neighbouring tiles stay comparable and no seams appear
         return logits.detach(), cam.detach().cpu().numpy()
 
 
@@ -49,6 +48,7 @@ class Detector:
                  env_var: str = "FORENSICNET_WEIGHTS", filename: str = "forensicnet.pt",
                  description: str = "EfficientNet-B0 RGB branch + FFT radial-spectrum branch (ForensicNet)"):
         self.description = description
+        self.url_env = env_var.replace("_WEIGHTS", "_URL")
         self.weights_path = weights_path or os.environ.get(
             env_var, os.path.join(os.path.dirname(__file__), "..", "weights", filename)
         )
@@ -59,7 +59,22 @@ class Detector:
         self.error: str | None = None
         self._load()
 
+    def _download(self, url: str) -> None:
+        import urllib.request
+
+        os.makedirs(os.path.dirname(os.path.abspath(self.weights_path)), exist_ok=True)
+        tmp = self.weights_path + ".part"
+        log.info("Downloading weights %s -> %s", url, self.weights_path)
+        urllib.request.urlretrieve(url, tmp)
+        os.replace(tmp, self.weights_path)
+
     def _load(self) -> None:
+        url = os.environ.get(self.url_env) if self.url_env else None
+        if not os.path.exists(self.weights_path) and url:
+            try:
+                self._download(url)
+            except Exception as e:
+                log.warning("Weight download failed: %s", e)
         if not os.path.exists(self.weights_path):
             self.error = f"No trained weights at {os.path.abspath(self.weights_path)}"
             log.warning(self.error)
@@ -123,11 +138,13 @@ class Detector:
         if cams is not None:
             canvas = np.zeros((h, w), np.float32)
             cover = np.zeros((h, w), np.float32)
+            # Hann-window blending: tile centres count more than tile borders
+            win = np.outer(np.hanning(cs), np.hanning(cs)).astype(np.float32) + 1e-3
             for (y, x), cam in zip(positions, cams):
-                up = cv2.resize(cam.astype(np.float32), (cs, cs), interpolation=cv2.INTER_LINEAR)
-                canvas[y:y + cs, x:x + cs] += up
-                cover[y:y + cs, x:x + cs] += 1
-            canvas = np.where(cover > 0, canvas / np.maximum(cover, 1), 0)
+                up = cv2.resize(cam.astype(np.float32), (cs, cs), interpolation=cv2.INTER_CUBIC)
+                canvas[y:y + cs, x:x + cs] += up * win
+                cover[y:y + cs, x:x + cs] += win
+            canvas = np.where(cover > 0, canvas / np.maximum(cover, 1e-6), 0)
             grid = cv2.resize(canvas, (32, 32), interpolation=cv2.INTER_AREA)
             grid = (grid - grid.min()) / (grid.max() - grid.min() + 1e-8)
             result["gradcam"] = grid.round(3).tolist()

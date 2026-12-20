@@ -92,11 +92,12 @@ export default function AnalyticsPage() {
               <CardDescription>Bar = analyses that day; red part = flagged synthetic</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex h-40 items-end gap-2">
+              <div className="flex h-48 items-stretch gap-2">
                 {s.byDay.slice(-30).map((d) => (
-                  <div key={d.date} className="flex flex-1 flex-col items-center gap-1" title={`${d.date}: ${d.total} (${d.synthetic} synthetic)`}>
-                    <div className="flex w-full flex-col justify-end" style={{ height: `${(d.total / maxDay) * 100}%` }}>
-                      <div className="w-full rounded-t bg-red-500/70" style={{ height: `${(d.synthetic / d.total) * 100}%` }} />
+                  <div key={d.date} className="flex h-full max-w-16 flex-1 flex-col items-center justify-end gap-1" title={`${d.date}: ${d.total} (${d.synthetic} synthetic)`}>
+                    <span className="text-[10px] text-muted-foreground">{d.total}</span>
+                    <div className="flex w-full flex-col overflow-hidden rounded-t" style={{ height: `${(d.total / maxDay) * 80}%` }}>
+                      <div className="w-full bg-red-500/70" style={{ height: `${(d.synthetic / d.total) * 100}%` }} />
                       <div className="w-full flex-1 bg-primary/60" />
                     </div>
                     <span className="text-[10px] text-muted-foreground">{d.date.slice(5)}</span>

@@ -58,8 +58,8 @@ export function UploadZone({ onFilesUploaded, maxFiles = 5 }: UploadZoneProps) {
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept: {
-      "image/*": [".jpeg", ".jpg", ".png"],
-      "video/*": [".mp4", ".mov", ".avi"],
+      "image/*": [".jpeg", ".jpg", ".png", ".webp"],
+      "video/*": [".mp4", ".mov", ".avi", ".webm"],
     },
     maxFiles,
     multiple: true,
@@ -99,8 +99,7 @@ export function UploadZone({ onFilesUploaded, maxFiles = 5 }: UploadZoneProps) {
                 </h3>
                 <p className="text-muted-foreground mb-4">Drag and drop your images or videos, or click to browse</p>
                 <div className="text-sm text-muted-foreground space-y-1">
-                  <p>Supported formats: JPG, PNG, MP4, MOV, AVI</p>
-                  <p>Maximum file size: 20MB</p>
+                  <p>Supported formats: JPG, PNG, WebP (≤20 MB) · MP4, MOV, AVI, WebM (≤100 MB)</p>
                   <p>Maximum files: {maxFiles}</p>
                 </div>
               </div>

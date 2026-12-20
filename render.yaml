@@ -1,0 +1,19 @@
+# Render Blueprint: single Docker web service (web app + engine)
+services:
+  - type: web
+    name: ai-media-forensics
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /api/engine/health
+    envVars:
+      - key: FORENSICNET_URL
+        sync: false
+      - key: FACENET_URL
+        sync: false
+      - key: DATA_DIR
+        value: /data
+    disk:
+      name: forensics-data
+      mountPath: /data
+      sizeGB: 1
