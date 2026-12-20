@@ -44,15 +44,16 @@ def combine(p_image: float | None, p_face: float | None) -> float | None:
 def verdict(p_synth: float | None, ai_signatures: list[str]) -> tuple[str, float, list[str]]:
     if ai_signatures:
         return "synthetic", max(0.95, p_synth or 0.0), [
-            "Metadata names an AI image generator - treated as decisive evidence."]
+            "The file's metadata names an AI image generator. This is treated as decisive."]
     if p_synth is None:
         return "uncertain", 0.0, [
-            "No trained deep learning model is loaded, so no authenticity verdict is given. "
-            "Classical forensic evidence is shown below."]
+            "No trained neural network is loaded, so the engine gives no verdict. "
+            "The signal measurements are still shown."]
     lo, hi = UNCERTAIN_BAND
     if lo <= p_synth <= hi:
         return "uncertain", round(max(p_synth, 1 - p_synth), 4), [
-            f"Synthetic probability {p_synth:.2f} is inside the uncertainty band {lo}-{hi}."]
+            f"The models put the chance of AI generation at {p_synth:.0%}, inside the {lo:.0%} to {hi:.0%} "
+            "range where the engine does not commit to a verdict."]
     pred = "synthetic" if p_synth > hi else "real"
     return pred, p_synth if pred == "synthetic" else 1 - p_synth, []
 
@@ -104,19 +105,20 @@ class ForensicsPipeline:
 
         evidence = list(reasons)
         if p_img is not None:
-            evidence.append(f"Image model (ForensicNet): P(AI-generated) = {p_img:.2f}")
+            evidence.append(f"The image model rates the whole picture {p_img:.0%} likely to be AI-generated.")
         if faces["faces_found"]:
             if p_face is not None:
-                evidence.append(f"{faces['faces_found']} face(s) found; face model max P(fake) = {p_face:.2f}")
+                n = faces["faces_found"]
+                evidence.append(f"{n} face{'s' if n > 1 else ''} found; the most suspicious is rated {p_face:.0%} likely to be generated.")
             else:
-                evidence.append(f"{faces['faces_found']} face(s) found (face model not loaded)")
+                evidence.append(f"{faces['faces_found']} face(s) found, but the face model is not loaded.")
         evidence += metadata["findings"]
         if freq["periodic_artifact_flag"]:
-            evidence.append(f"{freq['spectral_peak_count']} isolated spectral peaks (possible up-sampling artifacts)")
+            evidence.append(f"{freq['spectral_peak_count']} isolated spikes in the frequency spectrum, a pattern typical of up-sampling layers.")
         if noise["low_noise_flag"]:
-            evidence.append("Very weak sensor-noise residual (smooth, camera-noise-free image)")
+            evidence.append("Almost no camera sensor noise: the image is unusually smooth.")
         if ela["outlier_block_ratio"] > 0.05:
-            evidence.append(f"{ela['outlier_block_ratio']:.0%} of blocks have abnormal ELA error (possible local edits)")
+            evidence.append(f"{ela['outlier_block_ratio']:.0%} of the image re-compresses unusually, which can indicate local edits.")
 
         use_cam = bool(model_out and "gradcam" in model_out)
         tm["total"] = round((time.perf_counter() - t0) * 1000, 1)
@@ -188,6 +190,8 @@ class ForensicsPipeline:
             per_frame.append(e)
 
         probs = [f["synthetic_probability"] for f in per_frame if f["synthetic_probability"] is not None]
+        img_p = [f["image_probability"] for f in per_frame if f.get("image_probability") is not None]
+        face_p = [f["face_probability"] for f in per_frame if f.get("face_probability") is not None]
         p = float(np.mean(probs)) if probs else None
         prediction, confidence, reasons = verdict(p, [])
         mid = frames[len(frames) // 2][1]
@@ -196,10 +200,10 @@ class ForensicsPipeline:
         face_frames = sum(1 for f in per_frame if f["faces_found"])
 
         evidence = reasons + [
-            f"{len(per_frame)} frames analysed; {face_frames} contained faces.",
-            "Video score = mean over frames of max(image-model, face-model) probability."]
+            f"{len(per_frame)} frames were analysed; {face_frames} contained faces.",
+            "The video score is the average of the per-frame scores."]
         if probs:
-            evidence.append(f"Most suspicious frame: P = {max(probs):.2f}; least: {min(probs):.2f}")
+            evidence.append(f"Frame scores range from {min(probs):.0%} to {max(probs):.0%}.")
 
         return {
             "engine_version": ENGINE_VERSION,
@@ -208,7 +212,8 @@ class ForensicsPipeline:
             "confidence": round(float(confidence), 4),
             "synthetic_probability": None if p is None else round(p, 4),
             "scores": {
-                "ai_generation": p,
+                "ai_generation": (round(float(np.mean(img_p)), 4) if img_p else None),
+                "face_deepfake": (round(float(max(face_p)), 4) if face_p else None),
                 "frame_max": round(max(probs), 4) if probs else None,
                 "frame_std": round(float(np.std(probs)), 4) if probs else None,
                 "noise_inconsistency": noise["inconsistency"],

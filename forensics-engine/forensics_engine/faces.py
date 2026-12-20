@@ -64,9 +64,14 @@ class FaceAnalyzer:
 
     def analyze(self, rgb: np.ndarray) -> dict:
         boxes = detect_faces(rgb)
+        H, W = rgb.shape[:2]
         faces = []
         for b in boxes:
-            entry = {"box": {"x": b[0], "y": b[1], "w": b[2], "h": b[3]}}
+            entry = {
+                "box": {"x": b[0], "y": b[1], "w": b[2], "h": b[3]},
+                # relative to the image (0-1), so the UI can draw boxes at any display size
+                "rel": {"x": round(b[0] / W, 4), "y": round(b[1] / H, 4), "w": round(b[2] / W, 4), "h": round(b[3] / H, 4)},
+            }
             if self.available:
                 p = self.detector.predict(crop_face(rgb, b), with_cam=False)["synthetic_probability"]
                 entry["synthetic_probability"] = round(p, 4)

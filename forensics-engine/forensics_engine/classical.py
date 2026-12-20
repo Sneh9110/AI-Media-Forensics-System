@@ -63,13 +63,13 @@ def metadata_analysis(img: Image.Image, raw: bytes) -> dict:
 
     findings = []
     if ai_hits or has_sd_params:
-        findings.append(f"AI generator signature in metadata: {', '.join(ai_hits) or 'generation parameters chunk'}")
+        findings.append(f"Generator signature in the metadata: {', '.join(ai_hits) or 'generation parameters'}.")
     if editor_hits:
-        findings.append(f"Editing software recorded: {', '.join(editor_hits)}")
+        findings.append(f"Editing software recorded in the metadata: {', '.join(editor_hits)}.")
     if "Make" in exif or "Model" in exif:
-        findings.append(f"Camera recorded: {exif.get('Make', '')} {exif.get('Model', '')}".strip())
+        findings.append(f"Camera recorded in EXIF: {exif.get('Make', '')} {exif.get('Model', '')}".strip() + ".")
     else:
-        findings.append("No camera make/model in EXIF (common for AI images, screenshots and social-media re-uploads)")
+        findings.append("No camera make or model in the metadata. Common for AI images, but also for screenshots and social-media re-uploads.")
 
     return {
         "format": img.format,

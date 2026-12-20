@@ -51,7 +51,7 @@ export function AnalysisExportButtons({ analysis }: { analysis: AnalysisResult }
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2">
+        <Button variant="outline" size="sm" className="gap-2 bg-sheet">
           <Download className="h-4 w-4" /> Export
         </Button>
       </DropdownMenuTrigger>
