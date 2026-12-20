@@ -64,7 +64,7 @@ export default function SignupPage() {
             <ul className="text-xs text-muted-foreground space-y-2">
               <li className="flex items-start gap-2">
                 <span className="text-primary mt-1">✓</span>
-                <span>Advanced AI detection with 97% accuracy</span>
+                <span>Two trained detection networks plus signal forensics</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-primary mt-1">✓</span>
@@ -72,7 +72,7 @@ export default function SignupPage() {
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-primary mt-1">✓</span>
-                <span>Team collaboration workspace</span>
+                <span>Saved history of every report</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="text-primary mt-1">✓</span>

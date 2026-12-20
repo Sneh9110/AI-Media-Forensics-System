@@ -52,7 +52,7 @@ export function ExhibitPlate() {
         />
       </div>
       <p className="mt-4 border-t border-rule pt-3 text-xs leading-relaxed text-graphite">
-        Computed by the engine on a NASA public-domain portrait. The spikes are invisible in the picture itself; in the
+        Computed by the engine on a public-domain (CC0) photo of a coffee cup. The spikes are invisible in the picture itself; in the
         spectrum they stand out. This is one of six checks; the trained networks do most of the work.
       </p>
     </div>

@@ -4,6 +4,12 @@ import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Loader2, Upload } from "lucide-react"
 
+const SAMPLES = [
+  { file: "cat.jpg", type: "image/jpeg", label: "Cat photo" },
+  { file: "coffee.jpg", type: "image/jpeg", label: "Coffee photo" },
+  { file: "tagged-cat.png", type: "image/png", label: "PNG carrying a Stable Diffusion tag" },
+]
+
 const ACCEPT = "image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-msvideo,video/webm"
 
 /** Drop zone that sends one file to /api/analyze and opens the report. */
@@ -84,6 +90,23 @@ export function HeroUploader() {
           }}
         />
       </div>
+      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-graphite">
+        <span>No file at hand? Try a sample:</span>
+        {SAMPLES.map((smp) => (
+          <button
+            key={smp.file}
+            type="button"
+            disabled={!!busy}
+            onClick={async () => {
+              const blob = await fetch(`/samples/${smp.file}`).then((r) => r.blob())
+              analyse(new File([blob], smp.file, { type: smp.type }))
+            }}
+            className="rounded border border-rule bg-sheet px-2.5 py-1 text-ink hover:border-ink disabled:opacity-50"
+          >
+            {smp.label}
+          </button>
+        ))}
+      </p>
       {error && (
         <p role="alert" className="mt-3 text-sm text-synthetic">
           {error}
