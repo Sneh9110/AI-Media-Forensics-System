@@ -84,8 +84,27 @@ class JSONDatabase {
     }
   }
 
+  private mtimeMs = 0
+
+  /** Re-read the file if another route bundle / process wrote it since we last loaded it. */
+  async refreshIfChanged() {
+    try {
+      const st = await fs.stat(this.dbPath)
+      if (st.mtimeMs !== this.mtimeMs) {
+        this.data = JSON.parse(await fs.readFile(this.dbPath, "utf-8"))
+        this.mtimeMs = st.mtimeMs
+      }
+    } catch {
+      /* file missing: keep in-memory state */
+    }
+  }
+
   private async save() {
-    await fs.writeFile(this.dbPath, JSON.stringify(this.data, null, 2))
+    // atomic write: a reader never sees a half-written file
+    const tmp = `${this.dbPath}.${process.pid}.tmp`
+    await fs.writeFile(tmp, JSON.stringify(this.data, null, 2))
+    await fs.rename(tmp, this.dbPath)
+    this.mtimeMs = (await fs.stat(this.dbPath)).mtimeMs
   }
 
   // User operations
@@ -169,6 +188,8 @@ export async function getDatabase(): Promise<JSONDatabase> {
   if (!dbInstance) {
     dbInstance = new JSONDatabase()
     await dbInstance.init()
+  } else {
+    await dbInstance.refreshIfChanged()
   }
   return dbInstance
 }

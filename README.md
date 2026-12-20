@@ -22,6 +22,17 @@ Upload an image or video → the **forensics engine** (Python, PyTorch) returns:
 - **Video**: 16 frames scored with both models and aggregated
 - File hashes (MD5 / SHA-256), exportable JSON/CSV report
 
+## Screenshots
+
+| Home and upload | Report with Grad-CAM heatmap |
+|---|---|
+| ![Home page](docs/screenshots/home.png) | ![Analysis report](docs/screenshots/report.png) |
+| **Per-face scores** | **History** |
+| ![Face boxes](docs/screenshots/report-faces.png) | ![History](docs/screenshots/history.png) |
+
+*Screenshots were taken with an untrained placeholder model, so every score reads about 51% (inconclusive).
+Replace them after training.*
+
 ## Architecture
 
 ```mermaid

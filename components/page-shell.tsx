@@ -1,11 +1,9 @@
-import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { SiteFooter, SiteHeader } from "@/components/site-header"
 
+/** Standard page frame: site header, left-aligned title block, content, footer. */
 export function PageShell({
   title,
   subtitle,
-  back = "/upload",
   actions,
   children,
 }: {
@@ -16,24 +14,19 @@ export function PageShell({
   children: React.ReactNode
 }) {
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 border-b border-border bg-card/50 backdrop-blur-sm">
-        <div className="container mx-auto flex items-center justify-between gap-4 px-4 py-4">
-          <div className="flex items-center gap-4">
-            <Link href={back}>
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back
-              </Button>
-            </Link>
-            <div>
-              <h1 className="text-xl font-bold text-foreground">{title}</h1>
-              {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
-            </div>
+    <div className="min-h-screen bg-paper">
+      <SiteHeader />
+      <main className="mx-auto max-w-7xl px-5 pt-10">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-rule pb-6">
+          <div>
+            <h1 className="display text-4xl text-ink md:text-5xl">{title}</h1>
+            {subtitle && <p className="mt-2 max-w-2xl text-graphite">{subtitle}</p>}
           </div>
           {actions}
         </div>
-      </header>
-      <main className="container mx-auto max-w-6xl px-4 py-10">{children}</main>
+        {children}
+      </main>
+      <SiteFooter />
     </div>
   )
 }
