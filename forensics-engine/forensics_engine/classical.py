@@ -169,13 +169,17 @@ def frequency_analysis(rgb: np.ndarray, size: int = 512) -> dict:
 
     prof = radial_spectrum(crop, bins=128)
     hi = prof[96:]
-    # spectral peaks: periodic up-sampling artifacts show up as isolated maxima
-    f = np.fft.fftshift(np.abs(np.fft.fft2(crop - crop.mean())))
-    logf = np.log1p(f)
+    # Spectral peaks: transposed-convolution / up-sampling layers leave periodic
+    # "checkerboard" patterns that appear as isolated spikes in the 2-D spectrum.
+    # A spike is a local maximum that stands > 2.0 (log-magnitude) above the local
+    # median of its neighbourhood; the DC region is ignored.
+    win = np.outer(np.hanning(s), np.hanning(s)).astype(np.float32)
+    logf = np.log1p(np.abs(np.fft.fftshift(np.fft.fft2((crop - crop.mean()) * win)))).astype(np.float32)
+    resid = logf - cv2.medianBlur(logf, 5)
     c = s // 2
-    logf[c - 4:c + 5, c - 4:c + 5] = logf.mean()  # ignore DC region
-    thresh = logf.mean() + 6 * logf.std()
-    peak_count = int((logf > thresh).sum())
+    resid[c - 6:c + 7, c - 6:c + 7] = 0
+    is_max = resid >= cv2.dilate(resid, np.ones((7, 7), np.uint8))
+    peak_count = int((is_max & (resid > 2.0)).sum())
 
     hf_energy = float(np.mean(prof[64:]) - np.mean(prof[:64]))
     tail_slope = float(np.polyfit(np.arange(hi.size), hi, 1)[0])
@@ -185,5 +189,5 @@ def frequency_analysis(rgb: np.ndarray, size: int = 512) -> dict:
         "high_freq_energy": round(hf_energy, 4),
         "high_freq_tail_slope": round(tail_slope, 5),
         "spectral_peak_count": peak_count,
-        "periodic_artifact_flag": bool(peak_count >= 8),
+        "periodic_artifact_flag": bool(peak_count >= 2),
     }

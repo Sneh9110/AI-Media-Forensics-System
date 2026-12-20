@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { ArrowLeft, Shield, Eye, Filter, Search } from "lucide-react"
+import { ArrowLeft, Shield, Eye, Filter, Search, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -303,7 +303,7 @@ export default function DashboardPage() {
                                     <Eye className="h-4 w-4" />
                                   </Button>
                                 </Link>
-                                {analysis.heatmapData && (
+                                {analysis.heatmapSource && analysis.heatmapSource !== "none" && (
                                   <Link href={`/heatmap/${analysis.id}`}>
                                     <Button variant="ghost" size="sm">
                                       <Shield className="h-4 w-4" />
@@ -312,6 +312,18 @@ export default function DashboardPage() {
                                 )}
                               </>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              title="Delete analysis and stored file"
+                              onClick={async () => {
+                                if (!window.confirm(`Delete the analysis of ${analysis.fileName}?`)) return
+                                await fetch(`/api/analyses/${analysis.id}`, { method: "DELETE" })
+                                setAnalyses((prev) => prev.filter((a) => a.id !== analysis.id))
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4 text-muted-foreground" />
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
