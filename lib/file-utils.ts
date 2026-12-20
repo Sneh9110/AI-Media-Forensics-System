@@ -111,11 +111,15 @@ function getVideoDuration(file: File): Promise<number> {
 }
 
 export function validateFile(file: File): { valid: boolean; error?: string } {
-  const maxSize = 20 * 1024 * 1024 // 20MB
-  const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "video/mp4", "video/quicktime", "video/x-msvideo"]
+  const allowedTypes = [
+    "image/jpeg", "image/jpg", "image/png", "image/webp",
+    "video/mp4", "video/quicktime", "video/x-msvideo", "video/webm",
+  ]
+  const isVideo = file.type.startsWith("video/")
+  const maxSize = (isVideo ? 100 : 20) * 1024 * 1024
 
   if (file.size > maxSize) {
-    return { valid: false, error: "File size exceeds 20MB limit" }
+    return { valid: false, error: `File size exceeds ${isVideo ? 100 : 20}MB limit` }
   }
 
   if (!allowedTypes.includes(file.type)) {

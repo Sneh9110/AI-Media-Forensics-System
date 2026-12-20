@@ -12,7 +12,7 @@ interface HeatmapViewerProps {
   imageUrl: string
   heatmapData: number[][]
   fileName: string
-  prediction: "real" | "synthetic"
+  prediction: "real" | "synthetic" | "uncertain"
   confidence: number
 }
 
@@ -51,6 +51,12 @@ export function HeatmapViewer({ imageUrl, heatmapData, fileName, prediction, con
     img.src = imageUrl
   }, [imageUrl, heatmapData, showHeatmap, opacity, imageLoaded])
 
+  /** Jet-style colormap: blue (low) -> green -> yellow -> red (high). */
+  const jet = (v: number): [number, number, number] => {
+    const c = (x: number) => Math.round(255 * Math.min(1, Math.max(0, x)))
+    return [c(1.5 - Math.abs(4 * v - 3)), c(1.5 - Math.abs(4 * v - 2)), c(1.5 - Math.abs(4 * v - 1))]
+  }
+
   const drawHeatmap = (
     ctx: CanvasRenderingContext2D,
     data: number[][],
@@ -58,21 +64,31 @@ export function HeatmapViewer({ imageUrl, heatmapData, fileName, prediction, con
     height: number,
     alpha: number,
   ) => {
-    const cellWidth = width / data[0].length
-    const cellHeight = height / data.length
-
-    for (let y = 0; y < data.length; y++) {
-      for (let x = 0; x < data[y].length; x++) {
-        const intensity = data[y][x]
-        if (intensity > 0.1) {
-          // Only show significant suspicious regions
-          const red = Math.floor(255 * intensity)
-          const green = Math.floor(255 * (1 - intensity))
-          ctx.fillStyle = `rgba(${red}, ${green}, 0, ${alpha * intensity})`
-          ctx.fillRect(x * cellWidth, y * cellHeight, cellWidth, cellHeight)
-        }
+    // Paint the coarse grid (e.g. 32x32) into a small canvas, then let the browser
+    // upscale it with bilinear smoothing so the overlay looks like a continuous map.
+    const gh = data.length
+    const gw = data[0].length
+    const small = document.createElement("canvas")
+    small.width = gw
+    small.height = gh
+    const sctx = small.getContext("2d")
+    if (!sctx) return
+    const img = sctx.createImageData(gw, gh)
+    for (let y = 0; y < gh; y++) {
+      for (let x = 0; x < gw; x++) {
+        const v = Math.min(1, Math.max(0, data[y][x]))
+        const [r, g, b] = jet(v)
+        const i = (y * gw + x) * 4
+        img.data[i] = r
+        img.data[i + 1] = g
+        img.data[i + 2] = b
+        img.data[i + 3] = Math.round(255 * alpha * (0.25 + 0.75 * v))
       }
     }
+    sctx.putImageData(img, 0, 0)
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = "high"
+    ctx.drawImage(small, 0, 0, width, height)
   }
 
   const handleImageLoad = () => {
@@ -106,18 +122,23 @@ export function HeatmapViewer({ imageUrl, heatmapData, fileName, prediction, con
               Heatmap Visualization
             </div>
             <Badge
-              variant={prediction === "real" ? "default" : "destructive"}
-              className={prediction === "real" ? "bg-green-500/20 text-green-500 border-green-500/30" : ""}
+              variant={prediction === "synthetic" ? "destructive" : "default"}
+              className={
+                prediction === "real"
+                  ? "bg-green-500/20 text-green-500 border-green-500/30"
+                  : prediction === "uncertain"
+                    ? "bg-yellow-500/20 text-yellow-500 border-yellow-500/30"
+                    : ""
+              }
             >
-              {prediction === "real" ? "AUTHENTIC" : "SYNTHETIC"} ({Math.round(confidence * 100)}%)
+              {prediction === "real" ? "AUTHENTIC" : prediction === "uncertain" ? "INCONCLUSIVE" : "SYNTHETIC"} ({Math.round(confidence * 100)}%)
             </Badge>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-muted-foreground">
-            {prediction === "synthetic"
-              ? "Red/orange regions indicate areas with high probability of AI generation or manipulation."
-              : "Minimal suspicious regions detected, indicating authentic content."}
+            Warm (red/yellow) regions contributed most to the score; cool (blue) regions contributed least. The map
+            explains where the evidence came from - read it together with the verdict, not on its own.
           </p>
         </CardContent>
       </Card>
@@ -181,11 +202,11 @@ export function HeatmapViewer({ imageUrl, heatmapData, fileName, prediction, con
       {/* Heatmap Display */}
       <Card>
         <CardContent className="pt-6">
-          <div className="relative overflow-auto max-h-96 border border-border rounded-lg">
+          <div className="relative overflow-auto max-h-[70vh] border border-border rounded-lg">
             <div style={{ transform: `scale(${zoom})`, transformOrigin: "top left" }}>
               <canvas
                 ref={canvasRef}
-                className="max-w-full h-auto"
+                className="mx-auto max-w-full h-auto"
                 style={{ display: imageLoaded ? "block" : "none" }}
               />
               <img
@@ -216,16 +237,16 @@ export function HeatmapViewer({ imageUrl, heatmapData, fileName, prediction, con
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="flex items-center space-x-3">
-              <div className="w-4 h-4 bg-green-500 rounded" />
-              <span className="text-sm text-foreground">Low Suspicion (0-30%)</span>
+              <div className="w-4 h-4 bg-blue-500 rounded" />
+              <span className="text-sm text-foreground">Low contribution</span>
             </div>
             <div className="flex items-center space-x-3">
-              <div className="w-4 h-4 bg-yellow-500 rounded" />
-              <span className="text-sm text-foreground">Medium Suspicion (30-70%)</span>
+              <div className="w-4 h-4 bg-green-400 rounded" />
+              <span className="text-sm text-foreground">Medium contribution</span>
             </div>
             <div className="flex items-center space-x-3">
               <div className="w-4 h-4 bg-red-500 rounded" />
-              <span className="text-sm text-foreground">High Suspicion (70-100%)</span>
+              <span className="text-sm text-foreground">High contribution</span>
             </div>
           </div>
         </CardContent>

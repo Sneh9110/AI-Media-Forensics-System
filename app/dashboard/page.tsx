@@ -90,11 +90,12 @@ export default function DashboardPage() {
     const colors = {
       real: "bg-chart-3/20 text-chart-3",
       synthetic: "bg-destructive/20 text-destructive",
+      uncertain: "bg-yellow-500/15 text-yellow-500",
     }
 
     return (
       <Badge className={colors[prediction as keyof typeof colors]}>
-        {prediction === "real" ? "Authentic" : "AI-Generated"}
+        {prediction === "real" ? "Authentic" : prediction === "uncertain" ? "Inconclusive" : "AI-Generated"}
       </Badge>
     )
   }
@@ -234,6 +235,7 @@ export default function DashboardPage() {
                   <SelectItem value="all">All Results</SelectItem>
                   <SelectItem value="real">Authentic</SelectItem>
                   <SelectItem value="synthetic">AI-Generated</SelectItem>
+                  <SelectItem value="uncertain">Inconclusive</SelectItem>
                 </SelectContent>
               </Select>
             </div>

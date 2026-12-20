@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { ArrowLeft, Shield, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { AnalysisLogs } from "@/components/analysis-logs"
-import { AnalysisResults } from "@/components/analysis-results"
+import { ForensicsReport } from "@/components/forensics-report"
 import { AnalysisExportButtons } from "@/components/analysis-export-buttons"
 import Link from "next/link"
 import { useParams } from "next/navigation"
@@ -45,19 +45,7 @@ export default function AnalysisPage() {
     }
   }
 
-  const handleAnalysisComplete = (result: any) => {
-    if (analysisData) {
-      setAnalysisData({
-        ...analysisData,
-        analysisStatus: "completed",
-        authenticity: {
-          prediction: result.prediction,
-          confidence: result.confidence,
-          modelVersion: "1.0.0",
-        },
-      })
-    }
-  }
+  const handleAnalysisComplete = useCallback((a: AnalysisResult) => setAnalysisData(a), [])
 
   if (isLoading) {
     return (
@@ -102,20 +90,7 @@ export default function AnalysisPage() {
           </div>
           <nav className="flex items-center space-x-4">
             {analysisData?.analysisStatus === "completed" && analysisData?.authenticity && (
-              <AnalysisExportButtons
-                analysisId={analysisData.id}
-                fileName={analysisData.fileName}
-                prediction={analysisData.authenticity.prediction}
-                confidence={analysisData.authenticity.confidence}
-                spatialScore={0.75}
-                frequencyScore={0.68}
-                aiGenerationScore={analysisData.authenticity.confidence}
-                deepfakeScore={0.1}
-                manipulationScore={0.15}
-                prnuSensorScore={0.72}
-                processingTime={500}
-                uploadedAt={analysisData.uploadedAt}
-              />
+              <AnalysisExportButtons analysis={analysisData} />
             )}
             <Button variant="outline" size="sm" onClick={fetchAnalysisData}>
               <RefreshCw className="h-4 w-4 mr-2" />
@@ -132,8 +107,8 @@ export default function AnalysisPage() {
         <div className="max-w-6xl mx-auto">
           {/* Page Header */}
           <div className="mb-8">
-            <h2 className="text-3xl font-bold text-foreground mb-2">Analyzing: {analysisData.fileName}</h2>
-            <p className="text-muted-foreground">Real-time forensic analysis of uploaded media file</p>
+            <h2 className="text-3xl font-bold text-foreground mb-2">Analysis: {analysisData.fileName}</h2>
+            <p className="text-muted-foreground">Deep learning + signal-level forensic analysis</p>
           </div>
 
           <div className="grid lg:grid-cols-2 gap-8">
@@ -142,32 +117,30 @@ export default function AnalysisPage() {
               <AnalysisLogs
                 analysisId={analysisId}
                 status={analysisData.analysisStatus}
+                analysis={analysisData}
                 onComplete={handleAnalysisComplete}
               />
+              {analysisData.mediaPath && (
+                <Card className="mt-8">
+                  <CardHeader>
+                    <CardTitle className="text-foreground">Uploaded media</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    {analysisData.fileType.startsWith("video/") ? (
+                      <video src={`/api/media/${analysisData.id}`} controls className="w-full rounded-md" />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={`/api/media/${analysisData.id}`} alt={analysisData.fileName} className="w-full rounded-md" />
+                    )}
+                  </CardContent>
+                </Card>
+              )}
             </div>
 
             {/* Results Panel */}
             <div>
               {analysisData.analysisStatus === "completed" && analysisData.authenticity ? (
-                <AnalysisResults
-                  result={{
-                    prediction: analysisData.authenticity.prediction,
-                    confidence: analysisData.authenticity.confidence,
-                    metadata: {
-                      spatialScore: 0.75,
-                      frequencyScore: 0.68,
-                      metadataScore: 0.82,
-                    },
-                    analysisId: analysisData.id,
-                  }}
-                  fileInfo={{
-                    name: analysisData.fileName,
-                    size: analysisData.fileSize,
-                    type: analysisData.fileType,
-                    md5: analysisData.metadata.md5,
-                    sha256: analysisData.metadata.sha256,
-                  }}
-                />
+                <ForensicsReport analysis={analysisData} />
               ) : (
                 <Card>
                   <CardHeader>
@@ -180,7 +153,7 @@ export default function AnalysisPage() {
                   <CardContent>
                     <div className="text-center py-8">
                       <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
-                      <p className="text-muted-foreground">Running advanced ML algorithms...</p>
+                      <p className="text-muted-foreground">{analysisData.analysisStatus === "failed" ? analysisData.error ?? "Analysis failed" : "Running deep learning and forensic analysis..."}</p>
                       <p className="text-sm text-muted-foreground mt-2">Status: {analysisData.analysisStatus}</p>
                     </div>
                   </CardContent>

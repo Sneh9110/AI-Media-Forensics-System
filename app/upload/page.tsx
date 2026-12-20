@@ -62,7 +62,7 @@ export default function UploadPage() {
       }
     } catch (error) {
       console.error("[v0] Analysis failed:", error)
-      alert(`Analysis failed: ${error.message}`)
+      alert(`Analysis failed: ${(error as Error).message}`)
       setIsAnalyzing(false)
     }
   }
@@ -165,8 +165,8 @@ export default function UploadPage() {
                       <div className="w-2 h-2 bg-accent rounded-full" />
                     </div>
                     <div>
-                      <h4 className="font-medium text-foreground">Spatial Analysis</h4>
-                      <p className="text-sm text-muted-foreground">Detect compression artifacts and residuals</p>
+                      <h4 className="font-medium text-foreground">Signal Forensics</h4>
+                      <p className="text-sm text-muted-foreground">ELA, sensor-noise residual, face detection</p>
                     </div>
                   </div>
                   <div className="flex items-start space-x-3">
@@ -175,7 +175,7 @@ export default function UploadPage() {
                     </div>
                     <div>
                       <h4 className="font-medium text-foreground">Frequency Domain</h4>
-                      <p className="text-sm text-muted-foreground">Analyze DCT and FFT patterns</p>
+                      <p className="text-sm text-muted-foreground">FFT spectrum of generator up-sampling traces</p>
                     </div>
                   </div>
                   <div className="flex items-start space-x-3">
@@ -183,8 +183,8 @@ export default function UploadPage() {
                       <div className="w-2 h-2 bg-chart-4 rounded-full" />
                     </div>
                     <div>
-                      <h4 className="font-medium text-foreground">ML Classification</h4>
-                      <p className="text-sm text-muted-foreground">Generate authenticity prediction</p>
+                      <h4 className="font-medium text-foreground">Deep Learning</h4>
+                      <p className="text-sm text-muted-foreground">ForensicNet + FaceNet-DF, Grad-CAM explanation</p>
                     </div>
                   </div>
                 </CardContent>
@@ -196,8 +196,8 @@ export default function UploadPage() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground">
-                    All uploaded files are processed securely and automatically deleted after analysis. No data is
-                    stored permanently without your consent.
+                    Files are analysed by the self-hosted forensics engine; nothing is sent to third-party AI services. A
+                    copy is kept on this server so the heatmap can be shown - delete an analysis from History to remove it.
                   </p>
                 </CardContent>
               </Card>

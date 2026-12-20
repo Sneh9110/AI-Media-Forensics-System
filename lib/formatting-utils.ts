@@ -67,12 +67,11 @@ export function formatConfidenceWithInterpretation(confidence: number): string {
  */
 export function formatModelName(modelName: string): string {
   const nameMap: Record<string, string> = {
-    airia: "AIRIA AI Agent",
-    pytorch: "Enhanced PyTorch Detector",
-    prnu: "Real Image Analyzer (PRNU)",
-    "AIRIA AI Agent": "AIRIA AI Agent",
-    "Enhanced PyTorch Detector": "Enhanced PyTorch Detector",
-    "Real Image Analyzer (PRNU)": "Real Image Analyzer (PRNU)",
+    image: "ForensicNet (EfficientNet-B0 + FFT)",
+    face: "FaceNet-DF (face deepfake model)",
+    ela: "Error Level Analysis",
+    noise: "Sensor-noise residual",
+    frequency: "FFT spectrum analysis",
   }
   return nameMap[modelName] || modelName
 }
