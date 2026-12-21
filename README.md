@@ -3,6 +3,9 @@
 Detects **AI-generated images, GAN-generated faces and manipulated media** with fine-tuned deep
 learning models, backed by signal-level forensics and Grad-CAM explanations.
 
+**Live demo: https://ai-media-forensics-hkuv.onrender.com** (free instance: the first visit after a quiet
+period takes about a minute to wake up)
+
 > **v2.0** replaces the v1 prototype. In v1 the "detection" came from an external LLM agent that
 > never saw the image pixels, an untrained CNN head and random-number heuristics. v2 is a full
 > rebuild: real models trained on public datasets, measured on held-out test sets.
