@@ -5,7 +5,7 @@ import type { AnalysisResult } from "@/lib/database"
 type Report = Record<string, any>
 
 const pct = (v: number | null | undefined, digits = 0) =>
-  v === null || v === undefined ? "n/a" : `${(v * 100).toFixed(digits)}%`
+  v === null || v === undefined ? "n/a" : `${(Math.round(v * 100 * 10 ** digits) / 10 ** digits).toFixed(digits)}%`
 
 export const VERDICT_COPY = {
   synthetic: {

@@ -80,13 +80,30 @@ Without trained weights the engine still runs and returns classical evidence wit
 
 ## Results
 
-| Model | Test accuracy | ROC-AUC | F1 | JPEG-75 accuracy | Resize-50 % accuracy |
-|---|---|---|---|---|---|
-| ForensicNet | *pending training run* | | | | |
-| FaceNet-DF | *pending training run* | | | | |
+Measured on held-out test images that were never used for training or model selection.
 
-Fill this table from the `*_metrics.json` files produced by the Kaggle notebooks. The web app's
-**System Status** page also shows the metrics stored inside the loaded checkpoint.
+| Model | Test images | Accuracy | ROC-AUC | F1 | Precision | Recall | JPEG-75 accuracy | Resize-50 % accuracy |
+|---|---|---|---|---|---|---|---|---|
+| **ForensicNet** | 12,000 (6k real, 6k AI) | **94.35 %** | **0.987** | 0.944 | 0.941 | 0.947 | 94.03 % | 90.48 % |
+| FaceNet-DF | | *training pending* | | | | | | |
+
+**ForensicNet**: trained on Kaggle (GPU T4 ×2) for 6 epochs, about 7 hours, on
+[AI-Generated Images vs Real Images](https://www.kaggle.com/datasets/tristanzhang32/ai-generated-images-vs-real-images)
+(43,200 train / 4,800 validation / 12,000 test). Calibration temperature 0.919.
+Test confusion matrix: 5,641 true negatives, 359 false positives, 319 false negatives, 5,681 true positives.
+
+![ForensicNet training curves](docs/results/forensicnet_curves.png)
+
+Full numbers: [`docs/results/forensicnet_metrics.json`](docs/results/forensicnet_metrics.json).
+
+**What the robustness tests show:** JPEG re-compression barely matters (−0.3 points), thanks to the
+JPEG augmentation in training. Halving the resolution costs about 4 points, mostly by missing AI images
+(recall 0.947 → 0.886), because resizing removes the fine traces the network uses.
+
+**Known limitation found after training:** the dataset's real images are high-resolution modern stock
+photos. On out-of-distribution real images (old scans, small 300–500 px pictures, microscopy) the model
+gives false positives with scores around 0.6–0.7. Treat verdicts on such images with care. Adding older
+and lower-resolution real photos to the training set is the main planned improvement.
 
 ## Quick start (local)
 
@@ -182,6 +199,8 @@ npx tsc --noEmit && npm run build               # web app type-check + productio
 
 - Detectors generalise imperfectly to generators that were not in the training data; expect lower
   accuracy on brand-new models than on the held-out test set.
+- Old, scanned or very small real photos can be flagged as AI-generated (see Results), because the
+  training set's real images are all high-resolution modern photos.
 - Heavy compression, resizing, screenshots and social-media re-encoding weaken forensic traces.
 - FaceNet-DF is trained on fully synthetic StyleGAN faces; face-swap video deepfakes are only partly covered.
 - A verdict is evidence for human review, not proof.

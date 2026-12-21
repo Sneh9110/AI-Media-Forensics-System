@@ -145,6 +145,22 @@ export default function MethodPage() {
                 </tbody>
               </table>
             </div>
+            <div className="mt-6 max-w-[68ch] overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-ink text-graphite">
+                  <tr>
+                    <th className="py-2 pr-4 font-normal">ForensicNet, 12,000 held-out test images</th>
+                    <th className="py-2 text-right font-normal">Accuracy</th>
+                    <th className="py-2 text-right font-normal">ROC-AUC</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rule font-mono">
+                  <tr><td className="py-2 pr-4 font-sans text-ink">As provided</td><td className="py-2 text-right">94.4%</td><td className="py-2 text-right">0.987</td></tr>
+                  <tr><td className="py-2 pr-4 font-sans text-ink">Re-compressed as JPEG (quality 75)</td><td className="py-2 text-right">94.0%</td><td className="py-2 text-right">0.985</td></tr>
+                  <tr><td className="py-2 pr-4 font-sans text-ink">Resized to half resolution</td><td className="py-2 text-right">90.5%</td><td className="py-2 text-right">0.968</td></tr>
+                </tbody>
+              </table>
+            </div>
             <P>
               Training applies random JPEG compression and blur to every image, real or fake, so the network cannot
               learn the shortcut that generated images are PNG files and photographs are JPEGs. Each model is scored on
@@ -159,6 +175,10 @@ export default function MethodPage() {
             <H2 id="limits">Limitations</H2>
             <ul className="mt-4 max-w-[68ch] space-y-3 text-ink/90">
               <li>Generators released after training are harder to catch; expect lower accuracy than the test score.</li>
+              <li>
+                The real photos in the training set are high-resolution and modern. Old scans, very small images and
+                scientific imagery can be wrongly flagged as AI-generated.
+              </li>
               <li>Screenshots, heavy compression and social-media re-uploads weaken every trace the engine measures.</li>
               <li>The face model learned fully generated faces. Face swaps in video are only partly covered.</li>
               <li>A verdict is evidence for a person to weigh, not proof.</li>
