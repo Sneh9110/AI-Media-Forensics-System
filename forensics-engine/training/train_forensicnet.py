@@ -200,6 +200,12 @@ def fit_temperature(logits: torch.Tensor, labels: torch.Tensor) -> float:
     return float(log_t.exp().clamp(0.05, 20).item())
 
 
+def _dataset_name(root: Path) -> str:
+    """'/kaggle/input' -> the attached dataset's folder name, else the path's last part."""
+    subs = [d.name for d in root.iterdir() if d.is_dir()] if root.is_dir() else []
+    return subs[0] if root.name == "input" and len(subs) == 1 else root.name
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True, help="dataset root")
@@ -281,7 +287,7 @@ def main():
 
     summary = {
         "task": args.task,
-        "dataset": os.path.basename(os.path.normpath(args.data)),
+        "dataset": _dataset_name(Path(args.data)),
         "split_sizes": {k: len(v) for k, v in splits.items()},
         "epochs": args.epochs,
         "test_accuracy": results["test"]["accuracy"],

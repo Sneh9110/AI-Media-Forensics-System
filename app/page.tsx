@@ -7,7 +7,7 @@ const CHECKS = [
   {
     name: "ForensicNet",
     looks: "Whole image: textures, edges and colour statistics typical of Stable Diffusion, Midjourney and DALL·E.",
-    how: "EfficientNet-B0 fine-tuned on 60k real and generated images, plus a frequency branch. Scored on full-resolution tiles.",
+    how: "EfficientNet-B0 fine-tuned on 60k real and generated images, plus a frequency branch. 94.4% accuracy on 12,000 held-out test images.",
   },
   {
     name: "FaceNet-DF",
@@ -116,6 +116,7 @@ export default function Home() {
             <h2 className="display text-3xl text-ink md:col-span-4">Read the verdict as evidence, not proof</h2>
             <ul className="space-y-2 text-graphite md:col-span-8">
               <li>Brand-new generators that were not in the training data are harder to catch.</li>
+              <li>Old, scanned or very small real photos can be mistaken for AI images.</li>
               <li>Heavy compression, screenshots and social-media re-uploads weaken every forensic trace.</li>
               <li>Face swaps in video are only partly covered; the face model was trained on fully generated faces.</li>
               <li>

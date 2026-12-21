@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { RefreshCw } from "lucide-react"
 import { PageShell } from "@/components/page-shell"
 
-const pct = (v?: number | null) => (v === null || v === undefined ? "n/a" : `${(v * 100).toFixed(1)}%`)
+const pct = (v?: number | null) => (v === null || v === undefined ? "n/a" : `${(Math.round(v * 1000) / 10).toFixed(1)}%`)
 
 function Spec({ rows }: { rows: [string, React.ReactNode][] }) {
   return (
