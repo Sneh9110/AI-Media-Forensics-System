@@ -114,7 +114,7 @@ Requirements: Python 3.10+, Node 18+.
 cd forensics-engine
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-# put forensicnet.pt / facenet_df.pt into forensics-engine/weights/  (see "Training")
+# forensicnet.pt is already in forensics-engine/weights/; add facenet_df.pt after training
 uvicorn app:app --port 8000
 
 # 2. web app (new terminal, repo root)
