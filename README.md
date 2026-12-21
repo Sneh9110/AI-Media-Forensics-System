@@ -11,7 +11,7 @@ learning models, backed by signal-level forensics and Grad-CAM explanations.
 
 ## What it does
 
-Upload an image or video → the **forensics engine** (Python, PyTorch) returns:
+Upload an image or video → the **forensics engine** (Python; models trained in PyTorch, served with ONNX Runtime) returns:
 
 - **Verdict**: `real` / `synthetic` / `uncertain`, with a calibrated probability
 - **ForensicNet score**: whole-image AI-generation probability (Stable Diffusion, Midjourney, DALL·E…)
@@ -162,12 +162,22 @@ python forensics-engine/training/train_forensicnet.py --data /path/to/dataset --
 
 See **[DEPLOYMENT.md](DEPLOYMENT.md)**. Short version:
 
-- **Hugging Face Spaces (free, recommended)** — Docker Space using the root `Dockerfile` (web + engine in one container, port 7860).
-- **Render / Railway / any VPS** — root `Dockerfile`, or `docker-compose.yml` for two containers.
-- Weights can be baked into the image (`forensics-engine/weights/`) or downloaded at start-up via
-  `FORENSICNET_URL` / `FACENET_URL` (e.g. GitHub Release assets).
+- **Render (free)**: the repo has a `render.yaml` Blueprint (one Docker service, web and engine together).
+  Models are exported to ONNX and run on ONNX Runtime (no PyTorch at serve time), so the whole app
+  peaks at about 410 MB of RAM and fits the 512 MB free tier.
+- **Any VPS / local**: root `Dockerfile`, or `docker-compose.yml` for two containers.
+- Hugging Face Spaces also works with the root `Dockerfile` (port 7860), but Docker Spaces now need a paid plan.
 
-> Vercel alone is **not** enough: the engine needs a Python + PyTorch server, and the app writes uploads to disk.
+> Vercel alone is **not** enough: the engine needs a Python server, and the app writes uploads to disk.
+
+### Serving with ONNX Runtime
+
+`python -m forensics_engine.export_onnx weights/forensicnet.pt weights/forensicnet.onnx` converts a
+checkpoint. Grad-CAM is built into the exported graph: the fusion head is Linear → ReLU → Linear on
+the average-pooled feature map, so the gradient of the logit with respect to each feature channel is
+spatially constant and can be computed in closed form. The tests check that ONNX and PyTorch give the
+same scores and heatmaps. The engine uses a `.onnx` file when present and falls back to the `.pt`
+checkpoint (`FORENSICS_BACKEND=torch` forces PyTorch).
 
 ## API
 
@@ -193,19 +203,21 @@ lib/forensics-engine.ts  client for the Python engine
 lib/database.ts          JSON store (DATA_DIR)
 forensics-engine/
   app.py                 FastAPI service
-  forensics_engine/      model.py · preprocess.py · detector.py (Grad-CAM) · faces.py
+  forensics_engine/      model.py · spectral.py · preprocess.py · detector.py (ONNX/PyTorch + Grad-CAM)
+                         export_onnx.py · faces.py
                          classical.py (ELA, noise, FFT, metadata) · pipeline.py (decision)
   training/              train_forensicnet.py · build_kaggle_notebooks.py · kaggle/*.ipynb
   tests/                 pytest suite
-  weights/               trained checkpoints (not in git)
-Dockerfile               single-container deployment (HF Spaces / Render)
+  weights/               trained models: .pt (PyTorch) + .onnx (served)
+Dockerfile               single-container deployment (Render free tier)
+render.yaml              Render Blueprint
 docker-compose.yml       two-container deployment
 ```
 
 ## Tests
 
 ```bash
-cd forensics-engine && python -m pytest -q      # engine: preprocessing, forensics, pipeline, API
+cd forensics-engine && pip install -r requirements-train.txt && python -m pytest -q   # engine: preprocessing, forensics, pipeline, API
 npx tsc --noEmit && npm run build               # web app type-check + production build
 ```
 

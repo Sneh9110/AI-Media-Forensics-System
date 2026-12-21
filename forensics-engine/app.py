@@ -5,6 +5,8 @@ Run:  uvicorn app:app --host 0.0.0.0 --port 8000
 """
 from __future__ import annotations
 
+import ctypes
+import gc
 import hashlib
 import logging
 import os
@@ -28,6 +30,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 pipeline = ForensicsPipeline()
+
+try:  # glibc keeps freed memory by default; hand it back to the OS after each analysis
+    _malloc_trim = ctypes.CDLL("libc.so.6").malloc_trim
+except (OSError, AttributeError):
+    _malloc_trim = None
+
+
+def _release_memory() -> None:
+    gc.collect()
+    if _malloc_trim:
+        _malloc_trim(0)
 
 
 @app.get("/health")
@@ -56,6 +69,8 @@ async def analyze(file: UploadFile = File(...)) -> dict:
     except Exception as e:
         logging.exception("analysis failed")
         raise HTTPException(422, f"Could not analyse file: {e}") from e
+    finally:
+        _release_memory()
 
     result["file"] = {
         "name": file.filename,

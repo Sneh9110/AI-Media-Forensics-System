@@ -1,16 +1,11 @@
 #!/bin/sh
 # Starts the forensics engine (port 8000, internal) and the Next.js server ($PORT, public).
-set -e
+# Both start at once so the public port opens quickly; the site shows the engine as
+# "starting" until the models have loaded (this can take a minute on small instances).
 
 cd /app/forensics-engine
-uvicorn app:app --host 127.0.0.1 --port 8000 &
+uvicorn app:app --host 127.0.0.1 --port 8000 --workers 1 &
 ENGINE_PID=$!
-
-# wait for the engine (loading PyTorch + weights takes a few seconds)
-for i in $(seq 1 60); do
-  if curl -fs http://127.0.0.1:8000/health >/dev/null 2>&1; then break; fi
-  sleep 1
-done
 
 cd /app/web
 node server.js &

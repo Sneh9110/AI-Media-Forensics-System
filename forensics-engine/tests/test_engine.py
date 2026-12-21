@@ -123,3 +123,31 @@ def test_api_endpoints(photo, weights, monkeypatch):
     res = c.post("/analyze", files={"file": ("p.jpg", _jpeg(photo), "image/jpeg")})
     assert res.status_code == 200 and res.json()["file"]["sha256"]
     assert c.post("/analyze", files={"file": ("x.txt", b"hello", "text/plain")}).status_code == 415
+
+
+def test_onnx_export_matches_pytorch(photo, weights, tmp_path):
+    """The ONNX graph (used in production) must give the same scores and Grad-CAM as PyTorch."""
+    pytest.importorskip("onnxruntime")
+    pytest.importorskip("onnx")
+    from forensics_engine.detector import Detector
+    from forensics_engine.export_onnx import export
+
+    onnx_path = str(tmp_path / "rand.onnx")
+    export(weights, onnx_path)
+    a, b = Detector(weights_path=onnx_path), Detector(weights_path=weights)
+    assert a.info()["runtime"] == "onnxruntime" and b.info()["runtime"] == "pytorch"
+    ra, rb = a.predict(photo), b.predict(photo)
+    assert ra["tile_probabilities"] == pytest.approx(rb["tile_probabilities"], abs=1e-4)
+    assert np.abs(np.array(ra["gradcam"]) - np.array(rb["gradcam"])).max() < 0.01
+
+
+def test_large_jpeg_reports_original_size(weights, monkeypatch):
+    monkeypatch.setenv("FORENSICNET_WEIGHTS", weights)
+    monkeypatch.setenv("FACENET_WEIGHTS", "/nonexistent.pt")
+    from forensics_engine.pipeline import ForensicsPipeline
+
+    rng = np.random.default_rng(2)
+    big = Image.fromarray((rng.random((2400, 3200, 3)) * 255).astype(np.uint8))
+    r = ForensicsPipeline().analyze_image(_jpeg(big))
+    assert (r["metadata"]["width"], r["metadata"]["height"]) == (3200, 2400)
+    assert 0.0 <= r["synthetic_probability"] <= 1.0

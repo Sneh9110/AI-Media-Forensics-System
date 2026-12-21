@@ -9,3 +9,5 @@ forensics-engine/training/kaggle
 *.log
 .env*
 !.env.local.example
+# the image serves the ONNX exports; PyTorch checkpoints are only for training/export
+forensics-engine/weights/*.pt

@@ -1,0 +1,9 @@
+# Training, ONNX export, PyTorch backend and tests (not needed to serve)
+-r requirements.txt
+torch>=2.1
+torchvision>=0.16
+onnx>=1.15
+scikit-learn>=1.3
+tqdm>=4.66
+pytest>=8
+httpx>=0.27

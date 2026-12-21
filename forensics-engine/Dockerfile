@@ -1,15 +1,13 @@
-# Forensics engine (FastAPI + PyTorch CPU)
+# Forensics engine (FastAPI + ONNX Runtime, CPU)
 FROM python:3.11-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 MALLOC_ARENA_MAX=2
 RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY requirements.txt .
-# CPU-only PyTorch wheels keep the image ~1 GB instead of ~5 GB
-RUN pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision \
-    && pip install -r requirements.txt
+RUN pip install -r requirements.txt
 
 COPY forensics_engine ./forensics_engine
 COPY app.py .

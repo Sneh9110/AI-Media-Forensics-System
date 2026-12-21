@@ -51,7 +51,7 @@ FORENSIC SCORES
 PROCESSING INFORMATION
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 Processing Time: ${result.processingTime}ms
-Analysis Engine: ForensicNet + FaceNet-DF (EfficientNet-B0, PyTorch) + classical forensics
+Analysis Engine: ForensicNet + FaceNet-DF (EfficientNet-B0, ONNX Runtime) + classical forensics
 Detection Method: Multi-Layer Forensic Analysis
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

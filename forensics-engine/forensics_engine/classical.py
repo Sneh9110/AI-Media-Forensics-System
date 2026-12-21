@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 from PIL import ExifTags, Image
 
-from .model import radial_spectrum, rgb_to_gray
+from .spectral import radial_spectrum, rgb_to_gray
 
 AI_SIGNATURES = re.compile(
     r"(stable[\s_-]?diffusion|midjourney|dall[\s·-]?e|firefly|imagen|novelai|comfyui|"
@@ -106,8 +106,8 @@ def estimate_jpeg_quality(img: Image.Image) -> int | None:
 def ela_analysis(rgb: np.ndarray, quality: int = 90, grid: int = 32) -> dict:
     buf = io.BytesIO()
     Image.fromarray(rgb).save(buf, "JPEG", quality=quality)
-    recompressed = np.array(Image.open(io.BytesIO(buf.getvalue())).convert("RGB"), dtype=np.float32)
-    diff = np.abs(rgb.astype(np.float32) - recompressed).mean(axis=2)
+    recompressed = np.asarray(Image.open(io.BytesIO(buf.getvalue())).convert("RGB"))
+    diff = cv2.absdiff(rgb, recompressed).mean(axis=2, dtype=np.float32)   # uint8 math: 4x less memory
 
     # block-level map; spliced regions re-compress differently from the rest
     emap = cv2.resize(diff, (grid, grid), interpolation=cv2.INTER_AREA)

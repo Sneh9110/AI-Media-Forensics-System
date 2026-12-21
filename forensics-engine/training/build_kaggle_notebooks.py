@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "training" / "kaggle"
 EMBED = [
     "forensics_engine/__init__.py",
+    "forensics_engine/spectral.py",
     "forensics_engine/model.py",
     "forensics_engine/preprocess.py",
     "training/train_forensicnet.py",

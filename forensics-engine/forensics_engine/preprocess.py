@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import numpy as np
-import torch
 from PIL import Image
 
-from .model import IMAGENET_MEAN, IMAGENET_STD, radial_spectrum, rgb_to_gray
+from .spectral import IMAGENET_MEAN, IMAGENET_STD, radial_spectrum, rgb_to_gray
+
+_MEAN = np.array(IMAGENET_MEAN, np.float32).reshape(3, 1, 1)
+_STD = np.array(IMAGENET_STD, np.float32).reshape(3, 1, 1)
 
 MIN_SIDE = 256
 MAX_SIDE = 1024
@@ -28,14 +30,19 @@ def normalize_size(img: Image.Image) -> Image.Image:
     return img
 
 
-def crop_to_inputs(crop_rgb: np.ndarray, bins: int) -> tuple[torch.Tensor, torch.Tensor]:
-    """HxWx3 uint8 crop -> (normalised CHW image tensor, spectrum tensor)."""
-    x = torch.from_numpy(crop_rgb.astype(np.float32) / 255.0).permute(2, 0, 1)
-    mean = torch.tensor(IMAGENET_MEAN).view(3, 1, 1)
-    std = torch.tensor(IMAGENET_STD).view(3, 1, 1)
-    x = (x - mean) / std
-    spec = torch.from_numpy(radial_spectrum(rgb_to_gray(crop_rgb), bins))
-    return x, spec
+def crop_to_arrays(crop_rgb: np.ndarray, bins: int) -> tuple[np.ndarray, np.ndarray]:
+    """HxWx3 uint8 crop -> (normalised CHW float32 image, float32 spectrum). No PyTorch needed."""
+    x = (crop_rgb.astype(np.float32) / 255.0).transpose(2, 0, 1)
+    x = (x - _MEAN) / _STD
+    return np.ascontiguousarray(x, np.float32), radial_spectrum(rgb_to_gray(crop_rgb), bins)
+
+
+def crop_to_inputs(crop_rgb: np.ndarray, bins: int):
+    """Same as crop_to_arrays but returns torch tensors (training / PyTorch backend)."""
+    import torch
+
+    x, spec = crop_to_arrays(crop_rgb, bins)
+    return torch.from_numpy(x), torch.from_numpy(spec)
 
 
 def tile_positions(h: int, w: int, crop: int, max_per_axis: int = 3) -> list[tuple[int, int]]:

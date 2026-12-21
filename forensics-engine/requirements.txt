@@ -1,15 +1,8 @@
+# Serving (what the Docker image installs). No PyTorch: models run on ONNX Runtime.
 fastapi>=0.110
-uvicorn[standard]>=0.29
+uvicorn>=0.29
 python-multipart>=0.0.9
 numpy>=1.24
 pillow>=10.0
 opencv-python-headless>=4.8,<5   # 4.x bundles the Haar face cascade
-torch>=2.1
-torchvision>=0.16
-# training only
-scikit-learn>=1.3
-tqdm>=4.66
-
-# development / tests
-pytest>=8
-httpx>=0.27
+onnxruntime>=1.17

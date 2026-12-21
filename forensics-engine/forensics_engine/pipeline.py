@@ -16,7 +16,11 @@ from .faces import FaceAnalyzer
 
 ENGINE_VERSION = "2.0.0"
 UNCERTAIN_BAND = (0.40, 0.60)   # P(synthetic) inside this band -> "uncertain"
-MAX_ANALYSIS_SIDE = 2048        # classical forensics run on at most this resolution
+MAX_ANALYSIS_SIDE = int(os.environ.get("MAX_ANALYSIS_SIDE", "2048"))  # classical forensics resolution cap
+DECODE_SHORT_SIDE = 1024        # = preprocess.MAX_SIDE, the largest short side the models see
+VIDEO_FRAME_SIDE = 1280         # video frames are downscaled to this long side when read
+# Optional cap for small servers: decoding 4K video alone needs ~150 MB (e.g. 2073600 = 1080p)
+MAX_VIDEO_PIXELS = int(os.environ.get("MAX_VIDEO_PIXELS", "0")) or None
 VIDEO_FRAMES = 16
 
 
@@ -71,12 +75,21 @@ class ForensicsPipeline:
         t0 = time.perf_counter()
         tm: dict = {}
 
+        img = Image.open(io.BytesIO(raw))
+        orig_size = img.size
+        with _Timer(tm, "metadata"):
+            metadata = classical.metadata_analysis(img, raw)   # header only: EXIF, text chunks, quant tables
+        metadata["width"], metadata["height"] = orig_size
         with _Timer(tm, "decode"):
-            img = Image.open(io.BytesIO(raw))
+            # Big JPEGs are decoded straight at reduced scale (DCT scaling): the models never
+            # look above a 1024 px short side, and a 12 MP photo would otherwise need ~150 MB.
+            short = min(orig_size)
+            if img.format == "JPEG" and short > 2 * DECODE_SHORT_SIDE:
+                s = DECODE_SHORT_SIDE / short
+                img.draft("RGB", (int(np.ceil(orig_size[0] * s)), int(np.ceil(orig_size[1] * s))))
             img.load()
             rgb_img = ImageOps.exif_transpose(img).convert("RGB")
-        with _Timer(tm, "metadata"):
-            metadata = classical.metadata_analysis(img, raw)
+            img.close()
 
         work = rgb_img
         if max(work.size) > MAX_ANALYSIS_SIDE:
@@ -165,11 +178,18 @@ class ForensicsPipeline:
             w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
             if total <= 0:
                 raise ValueError("Could not read video frames (unsupported codec?)")
+            if MAX_VIDEO_PIXELS and w * h > MAX_VIDEO_PIXELS:
+                cap.release()
+                raise ValueError(f"This server accepts videos up to 1080p; this one is {w}x{h}. "
+                                 "Please upload a smaller version.")
             frames = []
             for i in np.linspace(0, total - 1, min(n_frames, total)).astype(int):
                 cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
                 ok, fr = cap.read()
                 if ok:
+                    if max(fr.shape[:2]) > VIDEO_FRAME_SIDE:   # 16 raw 4K frames would be ~400 MB
+                        k = VIDEO_FRAME_SIDE / max(fr.shape[:2])
+                        fr = cv2.resize(fr, (round(fr.shape[1] * k), round(fr.shape[0] * k)), interpolation=cv2.INTER_AREA)
                     frames.append((int(i), np.ascontiguousarray(cv2.cvtColor(fr, cv2.COLOR_BGR2RGB))))
             cap.release()
         finally:

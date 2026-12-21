@@ -1,19 +1,22 @@
-# Render Blueprint: single Docker web service (web app + engine)
+# Render Blueprint: one free Docker web service (web app + forensics engine).
+# Render dashboard -> New -> Blueprint -> pick this repo -> Apply.
 services:
   - type: web
     name: ai-media-forensics
     runtime: docker
+    plan: free
     dockerfilePath: ./Dockerfile
-    plan: starter
-    healthCheckPath: /api/engine/health
+    healthCheckPath: /
+    autoDeploy: true
     envVars:
-      - key: FORENSICNET_URL
-        sync: false
-      - key: FACENET_URL
-        sync: false
+      # keep peak memory well under the free tier's 512 MB
+      - key: MAX_ANALYSIS_SIDE
+        value: "1280"
+      - key: MAX_VIDEO_PIXELS
+        value: "2073600"   # videos up to 1080p
+      - key: MAX_UPLOAD_MB
+        value: "50"
+      - key: ORT_THREADS
+        value: "1"
       - key: DATA_DIR
-        value: /data
-    disk:
-      name: forensics-data
-      mountPath: /data
-      sizeGB: 1
+        value: /data       # free instances have no persistent disk: history resets on restart

@@ -4,13 +4,13 @@
 
 ```bash
 cd forensics-engine
-pip install -r requirements.txt
+pip install -r requirements-train.txt   # tests also need PyTorch + onnx
 python -m pytest -q
 ```
 
 Covers: FFT radial spectrum, checkerboard-artefact peak detection, tiling, resizing bounds,
 Stable Diffusion metadata detection, JPEG quality estimation, the full pipeline with and without a
-model (Grad-CAM grid shape and range) and the FastAPI endpoints. The tests use a randomly initialised
+model (Grad-CAM grid shape and range), ONNX export parity with PyTorch, large-JPEG decoding and the FastAPI endpoints. The tests use a randomly initialised
 network, so they check mechanics, not accuracy.
 
 ## 2. Web app
