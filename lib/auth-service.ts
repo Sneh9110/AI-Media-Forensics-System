@@ -714,3 +714,6 @@ export function handleAuthError(error: any): { code: string; message: string } {
   return { code: "AUTH_000", message: "Authentication failed" }
 }
 
+
+// Shared singleton used by the /api/auth routes
+export const authService = new AuthenticationService()

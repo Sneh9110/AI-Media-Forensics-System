@@ -11,21 +11,8 @@ export const CONFIDENCE_THRESHOLDS = {
   VERY_LOW: 0.3,
 } as const
 
-// Model performance benchmarks
-export const MODEL_BENCHMARKS = {
-  AIRIA: {
-    accuracy: 0.975,
-    weight: 0.5,
-  },
-  PYTORCH: {
-    accuracy: 0.962,
-    weight: 0.3,
-  },
-  PRNU: {
-    accuracy: 0.885,
-    weight: 0.2,
-  },
-} as const
+// Model performance is reported by the engine at runtime (/api/engine/health ->
+// training_metrics measured on a held-out test split). No hard-coded accuracy here.
 
 // Threat severity levels
 export const THREAT_SEVERITY = {
@@ -37,10 +24,8 @@ export const THREAT_SEVERITY = {
 
 // Processing timeouts (ms)
 export const TIMEOUTS = {
-  MODEL_AIRIA: 500,
-  MODEL_PYTORCH: 300,
-  MODEL_PRNU: 250,
-  ENSEMBLE: 1000,
+  ENGINE_IMAGE: 60_000,
+  ENGINE_VIDEO: 180_000,
   DATABASE: 2000,
 } as const
 

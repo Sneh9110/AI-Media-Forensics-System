@@ -2,111 +2,65 @@
 
 import { Download, FileJson, FileText } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { 
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu"
-import { exportAnalysisResult, exportToCSV, exportToJSON, downloadFile, generateFileName } from "@/lib/export-service"
+import type { AnalysisResult } from "@/lib/database"
 
-interface AnalysisExportButtonsProps {
-  analysisId: string
-  fileName: string
-  prediction: 'real' | 'synthetic'
-  confidence: number
-  spatialScore: number
-  frequencyScore: number
-  aiGenerationScore: number
-  deepfakeScore: number
-  manipulationScore: number
-  prnuSensorScore: number
-  processingTime: number
-  uploadedAt: string
-  ensembleScore?: number
-  consensusStrength?: number
+function download(content: string, name: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }))
+  const a = document.createElement("a")
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
 }
 
-export function AnalysisExportButtons({
-  analysisId,
-  fileName,
-  prediction,
-  confidence,
-  spatialScore,
-  frequencyScore,
-  aiGenerationScore,
-  deepfakeScore,
-  manipulationScore,
-  prnuSensorScore,
-  processingTime,
-  uploadedAt,
-  ensembleScore,
-  consensusStrength,
-}: AnalysisExportButtonsProps) {
-  const result = {
-    id: analysisId,
-    fileName,
-    uploadedAt,
-    prediction,
-    confidence,
-    processingTime,
-    metadata: {
-      spatialScore,
-      frequencyScore,
-      aiGenerationScore,
-      deepfakeScore,
-      manipulationScore,
-      prnuSensorScore,
-    },
-    ensembleAnalysis: ensembleScore ? {
-      finalScore: ensembleScore,
-      consensusStrength: consensusStrength || 0,
-      detectorsUsed: 3,
-    } : undefined,
+/** Exports the real engine report (no synthetic numbers). */
+export function AnalysisExportButtons({ analysis }: { analysis: AnalysisResult }) {
+  const base = analysis.fileName.replace(/\.[^/.]+$/, "") + `_forensics_${analysis.id.slice(0, 8)}`
+  const r = (analysis.forensics ?? {}) as Record<string, any>
+
+  const exportJSON = () => {
+    const { forensics, ...rest } = analysis
+    download(JSON.stringify({ analysis: rest, report: forensics }, null, 2), `${base}.json`, "application/json")
   }
 
-  const handleExportCSV = () => {
-    const csvContent = exportToCSV(result)
-    const csvFileName = generateFileName(fileName.replace(/\.[^/.]+$/, ''), 'csv')
-    downloadFile(csvContent, csvFileName, 'text/csv')
-  }
-
-  const handleExportJSON = () => {
-    const jsonContent = exportToJSON(result, true)
-    const jsonFileName = generateFileName(fileName.replace(/\.[^/.]+$/, ''), 'json')
-    downloadFile(jsonContent, jsonFileName, 'application/json')
-  }
-
-  const handleExportBoth = () => {
-    exportAnalysisResult(result, 'both')
+  const exportCSV = () => {
+    const rows: [string, unknown][] = [
+      ["analysis_id", analysis.id],
+      ["file_name", analysis.fileName],
+      ["uploaded_at", analysis.uploadedAt],
+      ["prediction", analysis.authenticity?.prediction],
+      ["confidence", analysis.authenticity?.confidence],
+      ["synthetic_probability", r.synthetic_probability],
+      ...Object.entries(r.scores ?? {}).map(([k, v]) => [`score_${k}`, v] as [string, unknown]),
+      ["md5", analysis.metadata.md5],
+      ["sha256", analysis.metadata.sha256],
+      ["engine_version", r.engine_version],
+      ["processing_ms", r.timings_ms?.total],
+      ["evidence", (r.evidence ?? []).join(" | ")],
+    ]
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`
+    download(["field,value", ...rows.map(([k, v]) => `${esc(k)},${esc(v)}`)].join("\n"), `${base}.csv`, "text/csv")
   }
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button 
-          variant="outline" 
-          size="sm"
-          className="gap-2 hover:bg-primary/10"
-        >
-          <Download className="h-4 w-4" />
-          Export Results
+        <Button variant="outline" size="sm" className="gap-2 bg-sheet">
+          <Download className="h-4 w-4" /> Export
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem onClick={handleExportCSV} className="gap-2 cursor-pointer">
-          <FileText className="h-4 w-4 text-blue-500" />
-          <span>Export as CSV</span>
+      <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuItem onClick={exportJSON} className="cursor-pointer gap-2">
+          <FileJson className="h-4 w-4" /> Full report (JSON)
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={handleExportJSON} className="gap-2 cursor-pointer">
-          <FileJson className="h-4 w-4 text-yellow-500" />
-          <span>Export as JSON</span>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={handleExportBoth} className="gap-2 cursor-pointer font-semibold">
-          <Download className="h-4 w-4 text-green-500" />
-          <span>Export Both (CSV + JSON)</span>
+        <DropdownMenuItem onClick={exportCSV} className="cursor-pointer gap-2">
+          <FileText className="h-4 w-4" /> Summary (CSV)
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

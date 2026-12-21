@@ -73,6 +73,7 @@ models/*.pt
 # Jupyter Notebook
 .ipynb_checkpoints
 *.ipynb
+!forensics-engine/training/kaggle/*.ipynb
 
 # Data files
 temp/
@@ -81,8 +82,8 @@ tmp/
 *.bak
 
 # Media files (uploads/analysis)
-uploads/
-analyses/
+/uploads/
+/analyses/
 
 # OS
 Thumbs.db
@@ -95,3 +96,9 @@ next-env.d.ts
 # Vercel
 .vercel
 .turbo
+# Runtime data (analyses database + stored uploads)
+data/database.json
+data/uploads/
+
+# Trained weights are distributed as release assets / Kaggle outputs, not in git
+forensics-engine/weights/*.pt
