@@ -1,98 +1,55 @@
-# AI Forensics System - Testing Guide
+# Testing Guide
 
-## System Status ✅
-- **Enhanced AI Detector**: Active and configured
-- **Airia AI Forensic Agent**: Integrated with real API credentials
-- **Server**: Running on http://localhost:3000
-- **Agent ID**: 9757f528-c80f-452e-b020-2699238cbcb4 (Fraud Detection Orchestrator)
+## 1. Engine unit tests
 
-## Testing the Complete Pipeline
-
-### 1. Upload Test Images
-Visit: http://localhost:3000/upload
-
-**Recommended test images:**
-- AI-generated images (from DALL-E, Midjourney, etc.)
-- Real photographs from cameras/phones
-- Manipulated/edited images
-
-### 2. Analysis Flow
-The system now runs **two-layer analysis**:
-
-1. **Primary**: Enhanced PyTorch detector with:
-   - Frequency domain analysis (FFT/DCT)
-   - Temperature scaling for confidence calibration
-   - Uncertainty handling (returns "UNCERTAIN" for low confidence)
-   - Grad-CAM visualization
-   - No more false positives at 95% confidence
-
-2. **Secondary**: Airia AI Forensic Agent verification:
-   - Uses your exported "Fraud Detection Orchestrator" agent
-   - Provides additional forensic analysis
-   - Real-time API integration with production credentials
-
-### 3. Expected Results
-- **AI Images**: Should no longer be misclassified as authentic
-- **Real Images**: Should be correctly identified as authentic
-- **Low Confidence**: Returns "UNCERTAIN" instead of false confidence
-- **Heatmaps**: Visual attention maps showing detection focus areas
-- **Forensic Report**: Additional verification from Airia agent
-
-### 4. Verification Steps
-
-#### Check Enhanced Detection Working:
-1. Upload an AI-generated image
-2. Verify it's NOT classified as "Authentic" with 95% confidence
-3. Look for frequency analysis features in results
-4. Check for Grad-CAM heatmap
-
-#### Check Airia Integration Working:
-1. Look for "Forensic Agent Analysis" section in results
-2. Verify Airia agent provides additional insights
-3. Check console logs for successful agent communication
-
-#### Check Uncertainty Handling:
-1. Upload ambiguous/low-quality images
-2. Verify system returns "UNCERTAIN" for unclear cases
-3. Check that confidence values are properly calibrated
-
-### 5. Console Monitoring
-Watch browser console and terminal for:
-```
-[Enhanced AI Detector] Analysis complete
-[Airia AI] Initialized with Fraud Detection Orchestrator agent
-[Airia AI] Executing forensic analysis with agent
-[Airia AI] Response status: 200
+```bash
+cd forensics-engine
+pip install -r requirements.txt
+python -m pytest -q
 ```
 
-### 6. API Endpoints
-- **Analysis**: POST `/api/analyze`
-- **Status**: GET `/api/status/[id]`
-- **Results**: GET `/api/analyses/[id]`
+Covers: FFT radial spectrum, checkerboard-artefact peak detection, tiling, resizing bounds,
+Stable Diffusion metadata detection, JPEG quality estimation, the full pipeline with and without a
+model (Grad-CAM grid shape and range) and the FastAPI endpoints. The tests use a randomly initialised
+network, so they check mechanics, not accuracy.
 
-### 7. Troubleshooting
+## 2. Web app
 
-#### If Enhanced Detector Issues:
-- Check Python environment setup
-- Verify PyTorch installation
-- Review prediction logs in `/api/analyze`
+```bash
+npx tsc --noEmit      # type-check
+npm run build         # production build (type errors fail the build)
+```
 
-#### If Airia Agent Issues:
-- Check API credentials are correctly configured
-- Verify network connectivity to Airia servers
-- Review agent execution logs
+## 3. End-to-end smoke test
 
-#### If False Positives Return:
-- Check temperature scaling is active (factor 2.0)
-- Verify uncertainty threshold (0.75) is applied
-- Review frequency domain features extraction
+```bash
+# terminal 1
+cd forensics-engine && uvicorn app:app --port 8000
+# terminal 2
+npm run build && npm start
+# terminal 3
+curl -s localhost:3000/api/engine/health
+curl -s -F "file=@some-photo.jpg" localhost:3000/api/analyze | head -c 400
+```
+Then open the returned `/analysis/<id>` page and its heatmap.
 
-## Production Ready ✅
-The system is now configured with:
-- Real Airia API credentials
-- Enhanced detection pipeline
-- Proper error handling
-- Comprehensive logging
-- Fallback mechanisms
+## 4. Model accuracy
 
-Test thoroughly and enjoy your upgraded AI detection system!
+Accuracy is measured only by the training run on held-out data (`*_metrics.json`): test split,
+test re-compressed at JPEG-75 and test downscaled 50 %. To evaluate a checkpoint on your own labelled folder (any layout with `real/` and `fake/` folders):
+
+```bash
+cd forensics-engine
+python training/evaluate.py --weights weights/forensicnet.pt --data /path/to/eval_set
+python training/evaluate.py --weights weights/forensicnet.pt --data /path/to/eval_set --perturb jpeg75
+```
+
+## 5. Manual checks worth doing
+
+| Input | Expected |
+|---|---|
+| Photo straight from a phone camera (EXIF intact) | camera make/model shown; usually `real` |
+| PNG from Automatic1111 / ComfyUI with the prompt chunk | `synthetic` via metadata signature |
+| Midjourney / DALL·E image re-saved as JPEG | ForensicNet should flag it; check Grad-CAM |
+| thispersondoesnotexist.com face | FaceNet-DF should flag the face |
+| Heavily compressed WhatsApp image | lower confidence, possibly `uncertain` |

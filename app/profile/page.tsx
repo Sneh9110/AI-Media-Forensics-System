@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { useAuth } from "@/components/auth-context"
+import { AuthProvider, useAuth } from "@/components/auth-context"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -14,6 +14,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { ArrowLeft, User, Lock, Settings, Calendar, Mail, Building, AlertCircle, CheckCircle, Loader2 } from "lucide-react"
 
 export default function ProfilePage() {
+  return (
+    <AuthProvider>
+      <ProfileContent />
+    </AuthProvider>
+  )
+}
+
+function ProfileContent() {
   const { user, updateProfile, changePassword, logout, error: authError } = useAuth()
   const router = useRouter()
   const [activeTab, setActiveTab] = useState("profile")

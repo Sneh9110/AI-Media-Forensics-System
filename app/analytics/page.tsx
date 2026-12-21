@@ -1,241 +1,137 @@
 "use client"
 
-import { useState } from "react"
-import { ArrowLeft, BarChart3, Brain } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { AdvancedAnalyticsDashboard } from "@/components/advanced-analytics-dashboard"
-import { ThreatIntelligenceCard } from "@/components/threat-intelligence-card"
-import { ComparativeAnalysisView } from "@/components/comparative-analysis-view"
+import { useEffect, useState } from "react"
 import Link from "next/link"
+import { PageShell } from "@/components/page-shell"
+
+interface Stats {
+  total: number
+  completed: number
+  failed: number
+  predictions: { real: number; synthetic: number; uncertain: number }
+  mediaTypes: { image: number; video: number }
+  avgConfidence: number | null
+  avgProcessingMs: number | null
+  metadataAiSignatures: number
+  facesAnalysed: number
+  byDay: { date: string; total: number; synthetic: number }[]
+}
+
+function Strip({ items }: { items: [string, string | number][] }) {
+  return (
+    <dl className="sheet grid grid-cols-2 divide-rule md:grid-cols-4 md:divide-x">
+      {items.map(([k, v]) => (
+        <div key={k} className="border-b border-rule p-5 md:border-b-0">
+          <dt className="text-sm text-graphite">{k}</dt>
+          <dd className="display mt-1 text-4xl text-ink">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+const VERDICTS = [
+  { key: "synthetic", label: "AI-generated", bar: "bg-synthetic" },
+  { key: "real", label: "Authentic", bar: "bg-authentic" },
+  { key: "uncertain", label: "Inconclusive", bar: "bg-uncertain" },
+] as const
 
 export default function AnalyticsPage() {
-  const [selectedBatch, setSelectedBatch] = useState("batch_001")
+  const [s, setS] = useState<Stats | null>(null)
+  const [err, setErr] = useState<string | null>(null)
 
-  const recentBatches = [
-    { id: "batch_001", name: "Social Media Images - Dec 11", date: "2024-12-11", analyses: 156 },
-    { id: "batch_002", name: "User Submissions - Dec 10", date: "2024-12-10", analyses: 89 },
-    { id: "batch_003", name: "Bulk Import - Dec 09", date: "2024-12-09", analyses: 234 },
-  ]
+  useEffect(() => {
+    fetch("/api/stats", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Could not load statistics (${r.status}).`))))
+      .then(setS)
+      .catch((e) => setErr(e.message))
+  }, [])
+
+  const maxDay = Math.max(1, ...(s?.byDay ?? []).map((d) => d.total))
+  const share = (n: number) => (s && s.completed ? (n / s.completed) * 100 : 0)
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Link href="/upload">
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back
-              </Button>
-            </Link>
-            <div className="flex items-center space-x-2">
-              <BarChart3 className="h-6 w-6 text-primary" />
-              <div>
-                <h1 className="text-xl font-bold text-foreground">Advanced Analytics & Intelligence</h1>
-                <p className="text-xs text-muted-foreground">Pattern detection, anomaly analysis, threat assessment</p>
-              </div>
-            </div>
-          </div>
+    <PageShell title="Analytics" subtitle="Computed from the reports stored on this server.">
+      {err ? (
+        <p className="text-synthetic">{err}</p>
+      ) : !s ? (
+        <p className="text-graphite">Loading statistics</p>
+      ) : s.total === 0 ? (
+        <div className="sheet px-6 py-16">
+          <p className="display-md text-2xl text-ink">Nothing to count yet</p>
+          <p className="mt-2 text-graphite">Statistics appear after the first analysis.</p>
+          <Link href="/" className="mt-6 inline-block rounded-md bg-ink px-4 py-2 text-sm text-white">
+            Analyse a file
+          </Link>
         </div>
-      </header>
+      ) : (
+        <div className="space-y-10">
+          <Strip
+            items={[
+              ["Files analysed", s.total],
+              ["Average confidence", s.avgConfidence === null ? "n/a" : `${Math.round(s.avgConfidence * 100)}%`],
+              ["Average time", s.avgProcessingMs === null ? "n/a" : `${(s.avgProcessingMs / 1000).toFixed(1)} s`],
+              ["Failed", s.failed],
+            ]}
+          />
 
-      <main className="container mx-auto px-4 py-8">
-        <Tabs defaultValue="analytics" className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="analytics">Pattern Analysis</TabsTrigger>
-            <TabsTrigger value="threat">Threat Intelligence</TabsTrigger>
-            <TabsTrigger value="comparative">Comparative View</TabsTrigger>
-          </TabsList>
+          <section>
+            <h2 className="display-md text-xl text-ink">Verdicts</h2>
+            <div className="mt-4 flex h-4 overflow-hidden rounded-sm bg-muted">
+              {VERDICTS.map((v) => (
+                <div key={v.key} className={v.bar} style={{ width: `${share(s.predictions[v.key])}%` }} />
+              ))}
+            </div>
+            <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+              {VERDICTS.map((v) => (
+                <div key={v.key} className="flex items-center gap-2">
+                  <span className={`h-2.5 w-2.5 rounded-sm ${v.bar}`} />
+                  <dt className="text-graphite">{v.label}</dt>
+                  <dd className="font-mono text-ink">
+                    {s.predictions[v.key]} ({Math.round(share(s.predictions[v.key]))}%)
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
 
-          {/* Pattern Analysis Tab */}
-          <TabsContent value="analytics" className="mt-6">
-            <div className="space-y-6">
-              {/* Batch Selector */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm">Select Analysis Batch</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {recentBatches.map((batch) => (
-                      <button
-                        key={batch.id}
-                        onClick={() => setSelectedBatch(batch.id)}
-                        className={`text-left p-3 rounded-lg border transition-colors ${
-                          selectedBatch === batch.id
-                            ? "bg-primary/10 border-primary"
-                            : "bg-secondary/50 border-border hover:border-primary/50"
-                        }`}
-                      >
-                        <p className="font-semibold text-sm">{batch.name}</p>
-                        <p className="text-xs text-muted-foreground">{batch.analyses} analyses</p>
-                        <p className="text-xs text-muted-foreground mt-1">{batch.date}</p>
-                      </button>
-                    ))}
+          <Strip
+            items={[
+              ["Images", s.mediaTypes.image],
+              ["Videos", s.mediaTypes.video],
+              ["Faces scored", s.facesAnalysed],
+              ["Generator tags found", s.metadataAiSignatures],
+            ]}
+          />
+
+          <section>
+            <h2 className="display-md text-xl text-ink">Files per day</h2>
+            <p className="mt-1 text-sm text-graphite">The red part of each bar is the share flagged as AI-generated.</p>
+            <div className="mt-6 flex h-48 items-stretch gap-2 border-b border-ink">
+              {s.byDay.slice(-30).map((d) => (
+                <div
+                  key={d.date}
+                  className="flex h-full max-w-14 flex-1 flex-col items-center justify-end"
+                  title={`${d.date}: ${d.total} files, ${d.synthetic} AI-generated`}
+                >
+                  <span className="mb-1 font-mono text-xs text-graphite">{d.total}</span>
+                  <div className="flex w-full flex-col" style={{ height: `${(d.total / maxDay) * 85}%` }}>
+                    <div className="w-full bg-synthetic" style={{ height: `${(d.synthetic / d.total) * 100}%` }} />
+                    <div className="w-full flex-1 bg-ink" />
                   </div>
-                </CardContent>
-              </Card>
-
-              {/* Advanced Analytics */}
-              <AdvancedAnalyticsDashboard
-                batchId={selectedBatch}
-                analysesCount={156}
-                syntheticRate={42.5}
-                patterns={[
-                  {
-                    id: "pattern_1",
-                    name: "High Confidence Synthetic",
-                    frequency: 45,
-                    confidence: 0.92,
-                    characteristics: ["frequency_anomalies", "high_confidence"],
-                  },
-                  {
-                    id: "pattern_2",
-                    name: "Mixed Detection Results",
-                    frequency: 18,
-                    confidence: 0.65,
-                    characteristics: ["low_consensus", "requires_review"],
-                  },
-                  {
-                    id: "pattern_3",
-                    name: "PRNU Signature Detected",
-                    frequency: 32,
-                    confidence: 0.88,
-                    characteristics: ["prnu_signature", "camera_authenticated"],
-                  },
-                ]}
-                anomalies={[
-                  {
-                    id: "anomaly_1",
-                    type: "unusual_confidence",
-                    severity: "high",
-                    description: "8 analyses with unusual confidence scores detected",
-                  },
-                  {
-                    id: "anomaly_2",
-                    type: "pattern_spike",
-                    severity: "medium",
-                    description: "35% change in detection rate detected",
-                  },
-                ]}
-              />
+                </div>
+              ))}
             </div>
-          </TabsContent>
-
-          {/* Threat Intelligence Tab */}
-          <TabsContent value="threat" className="mt-6">
-            <div className="space-y-6">
-              {/* Threat Overview */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Critical Threats</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-3xl font-bold text-destructive">12</div>
-                    <p className="text-xs text-muted-foreground mt-1">requiring immediate action</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Avg Threat Score</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-3xl font-bold">42</div>
-                    <p className="text-xs text-muted-foreground mt-1">out of 100</p>
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Risk Trend</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-3xl font-bold">Stable</div>
-                    <p className="text-xs text-muted-foreground mt-1">7-day outlook</p>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Individual Threat Assessments */}
-              <div className="space-y-4">
-                <h3 className="font-semibold text-lg">Sample Threat Assessments</h3>
-                <ThreatIntelligenceCard
-                  threatScore={78}
-                  threatLevel="high_risk"
-                  confidenceInDetection={0.89}
-                  likelyManipulations={["Frequency Domain Artifacts", "Missing PRNU Signature", "Unusual Color Distribution"]}
-                  recommendations={[
-                    "Content shows high risk indicators",
-                    "Human review strongly recommended",
-                    "Consider removing from platform",
-                  ]}
-                />
-                <ThreatIntelligenceCard
-                  threatScore={42}
-                  threatLevel="medium_risk"
-                  confidenceInDetection={0.72}
-                  likelyManipulations={["Compression Artifacts", "Minor Frequency Anomalies"]}
-                  recommendations={[
-                    "Content shows moderate risk indicators",
-                    "Human review recommended",
-                    "Request source metadata",
-                  ]}
-                />
-                <ThreatIntelligenceCard
-                  threatScore={15}
-                  threatLevel="safe"
-                  confidenceInDetection={0.95}
-                  likelyManipulations={[]}
-                  recommendations={[
-                    "Content appears authentic",
-                    "Safe to publish",
-                    "Excellent quality indicators",
-                  ]}
-                />
-              </div>
+            <div className="mt-1 flex gap-2">
+              {s.byDay.slice(-30).map((d) => (
+                <span key={d.date} className="max-w-14 flex-1 text-center font-mono text-[11px] text-graphite">
+                  {d.date.slice(5)}
+                </span>
+              ))}
             </div>
-          </TabsContent>
-
-          {/* Comparative View Tab */}
-          <TabsContent value="comparative" className="mt-6">
-            <ComparativeAnalysisView
-              batchId={selectedBatch}
-              totalAnalyses={156}
-              syntheticPercentage={42.3}
-              realPercentage={57.7}
-              confidenceDistribution={[
-                { range: "0-20%", count: 8 },
-                { range: "20-40%", count: 15 },
-                { range: "40-60%", count: 32 },
-                { range: "60-80%", count: 52 },
-                { range: "80-100%", count: 49 },
-              ]}
-              detectionMethodBreakdown={{ airia: 68, pytorch: 72, prnu: 45 }}
-              comparisonBatches={[
-                { name: "Batch A", syntheticRate: 38.5, date: "2024-12-05" },
-                { name: "Batch B", syntheticRate: 45.2, date: "2024-12-08" },
-                { name: "Current", syntheticRate: 42.3, date: "2024-12-11" },
-              ]}
-            />
-          </TabsContent>
-        </Tabs>
-
-        {/* Export Options */}
-        <Card className="mt-8">
-          <CardHeader>
-            <CardTitle>Export Analytics</CardTitle>
-            <CardDescription>Download detailed reports and intelligence assessments</CardDescription>
-          </CardHeader>
-          <CardContent className="flex gap-2">
-            <Button variant="outline">Export Analytics Report (JSON)</Button>
-            <Button variant="outline">Export Threat Intelligence (PDF)</Button>
-            <Button variant="outline">Export Comparative Analysis (CSV)</Button>
-          </CardContent>
-        </Card>
-      </main>
-    </div>
+          </section>
+        </div>
+      )}
+    </PageShell>
   )
 }

@@ -1,195 +1,116 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { ArrowLeft, Shield, RefreshCw } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { AnalysisLogs } from "@/components/analysis-logs"
-import { AnalysisResults } from "@/components/analysis-results"
-import { AnalysisExportButtons } from "@/components/analysis-export-buttons"
+import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
+import { Loader2 } from "lucide-react"
+import { AnalysisExportButtons } from "@/components/analysis-export-buttons"
+import { ForensicsDetails, VerdictPanel } from "@/components/forensics-report"
+import { MediaInspector } from "@/components/media-inspector"
+import { SiteFooter, SiteHeader } from "@/components/site-header"
 import type { AnalysisResult } from "@/lib/database"
 
 export default function AnalysisPage() {
-  const params = useParams()
-  const analysisId = params.id as string
-  const [analysisData, setAnalysisData] = useState<AnalysisResult | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const { id } = useParams() as { id: string }
+  const [a, setA] = useState<AnalysisResult | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  const load = useCallback(async () => {
+    const res = await fetch(`/api/analyses/${id}`, { cache: "no-store" })
+    if (!res.ok) {
+      setError(res.status === 404 ? "This analysis does not exist or was deleted." : `Could not load the analysis (${res.status}).`)
+      return
+    }
+    setA(await res.json())
+  }, [id])
+
   useEffect(() => {
-    fetchAnalysisData()
-  }, [analysisId])
+    load()
+  }, [load])
 
-  const fetchAnalysisData = async () => {
-    try {
-      console.log("[v0] Fetching analysis data for:", analysisId)
-      setIsLoading(true)
-      setError(null)
+  // keep polling while the engine is still working
+  useEffect(() => {
+    if (!a || (a.analysisStatus !== "processing" && a.analysisStatus !== "pending")) return
+    const t = setTimeout(load, 1500)
+    return () => clearTimeout(t)
+  }, [a, load])
 
-      const response = await fetch(`/api/analyses/${analysisId}`)
-
-      if (!response.ok) {
-        throw new Error(`Failed to fetch analysis: ${response.status}`)
-      }
-
-      const data = await response.json()
-      console.log("[v0] Analysis data received:", data)
-      setAnalysisData(data)
-    } catch (error) {
-      console.error("[v0] Failed to fetch analysis:", error)
-      setError(error instanceof Error ? error.message : "Failed to load analysis")
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const handleAnalysisComplete = (result: any) => {
-    if (analysisData) {
-      setAnalysisData({
-        ...analysisData,
-        analysisStatus: "completed",
-        authenticity: {
-          prediction: result.prediction,
-          confidence: result.confidence,
-          modelVersion: "1.0.0",
-        },
-      })
-    }
-  }
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
-          <p className="text-muted-foreground">Loading analysis...</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (error || !analysisData) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-muted-foreground mb-4">{error || "Analysis not found"}</p>
-          <Link href="/upload">
-            <Button>Start New Analysis</Button>
-          </Link>
-        </div>
-      </div>
-    )
-  }
+  const r = a?.forensics as Record<string, any> | undefined
+  const date = a ? new Date(a.uploadedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : ""
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b border-border bg-card/50 backdrop-blur-sm">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <Link href="/upload">
-              <Button variant="ghost" size="sm">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back to Upload
-              </Button>
-            </Link>
-            <div className="flex items-center space-x-2">
-              <Shield className="h-6 w-6 text-primary" />
-              <h1 className="text-xl font-bold text-foreground">Analysis Dashboard</h1>
-            </div>
-          </div>
-          <nav className="flex items-center space-x-4">
-            {analysisData?.analysisStatus === "completed" && analysisData?.authenticity && (
-              <AnalysisExportButtons
-                analysisId={analysisData.id}
-                fileName={analysisData.fileName}
-                prediction={analysisData.authenticity.prediction}
-                confidence={analysisData.authenticity.confidence}
-                spatialScore={0.75}
-                frequencyScore={0.68}
-                aiGenerationScore={analysisData.authenticity.confidence}
-                deepfakeScore={0.1}
-                manipulationScore={0.15}
-                prnuSensorScore={0.72}
-                processingTime={500}
-                uploadedAt={analysisData.uploadedAt}
-              />
-            )}
-            <Button variant="outline" size="sm" onClick={fetchAnalysisData}>
-              <RefreshCw className="h-4 w-4 mr-2" />
-              Refresh
-            </Button>
-            <Link href="/dashboard">
-              <Button variant="outline">History</Button>
-            </Link>
-          </nav>
-        </div>
-      </header>
-
-      <div className="container mx-auto px-4 py-8">
-        <div className="max-w-6xl mx-auto">
-          {/* Page Header */}
-          <div className="mb-8">
-            <h2 className="text-3xl font-bold text-foreground mb-2">Analyzing: {analysisData.fileName}</h2>
-            <p className="text-muted-foreground">Real-time forensic analysis of uploaded media file</p>
-          </div>
-
-          <div className="grid lg:grid-cols-2 gap-8">
-            {/* Analysis Logs */}
-            <div>
-              <AnalysisLogs
-                analysisId={analysisId}
-                status={analysisData.analysisStatus}
-                onComplete={handleAnalysisComplete}
-              />
+    <div className="min-h-screen bg-paper">
+      <SiteHeader />
+      <main className="mx-auto max-w-7xl px-5 pt-8">
+        {error ? (
+          <Empty title="Analysis not found" body={error} />
+        ) : !a ? (
+          <p className="flex items-center gap-2 py-24 text-graphite">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading the report
+          </p>
+        ) : a.analysisStatus === "failed" ? (
+          <Empty title="The analysis failed" body={a.error ?? "The engine could not process this file."} />
+        ) : a.analysisStatus !== "completed" || !a.authenticity || !r ? (
+          <p className="flex items-center gap-2 py-24 text-graphite">
+            <Loader2 className="h-4 w-4 animate-spin" /> Analysing {a.fileName}
+          </p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-4 border-b border-rule pb-5">
+              <div className="min-w-0">
+                <p className="text-sm text-graphite">
+                  {r.media_type === "video" ? "Video" : "Image"} report, {date}
+                </p>
+                <h1 className="display mt-1 truncate text-3xl text-ink md:text-4xl">{a.fileName}</h1>
+              </div>
+              <div className="flex gap-2">
+                <AnalysisExportButtons analysis={a} />
+                <Link href="/" className="rounded-md bg-ink px-3 py-1.5 text-sm text-white hover:bg-ink/90">
+                  Analyse another file
+                </Link>
+              </div>
             </div>
 
-            {/* Results Panel */}
-            <div>
-              {analysisData.analysisStatus === "completed" && analysisData.authenticity ? (
-                <AnalysisResults
-                  result={{
-                    prediction: analysisData.authenticity.prediction,
-                    confidence: analysisData.authenticity.confidence,
-                    metadata: {
-                      spatialScore: 0.75,
-                      frequencyScore: 0.68,
-                      metadataScore: 0.82,
-                    },
-                    analysisId: analysisData.id,
-                  }}
-                  fileInfo={{
-                    name: analysisData.fileName,
-                    size: analysisData.fileSize,
-                    type: analysisData.fileType,
-                    md5: analysisData.metadata.md5,
-                    sha256: analysisData.metadata.sha256,
-                  }}
+            <div className="mt-8 grid gap-10 lg:grid-cols-12">
+              {/* on small screens the verdict comes before the image */}
+              <div className="lg:hidden">
+                <VerdictPanel analysis={a} />
+              </div>
+              <div className="lg:col-span-7">
+                <div className="lg:sticky lg:top-20">
+                <MediaInspector
+                  src={`/api/media/${a.id}`}
+                  isVideo={a.fileType.startsWith("video/")}
+                  alt={a.fileName}
+                  grid={a.heatmapData}
+                  heatmapSource={a.heatmapSource}
+                  faces={r.faces ?? []}
                 />
-              ) : (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center text-foreground">
-                      <Shield className="mr-2 h-5 w-5 text-primary" />
-                      Analysis in Progress
-                    </CardTitle>
-                    <CardDescription>Please wait while we analyze your media file for authenticity</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-center py-8">
-                      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
-                      <p className="text-muted-foreground">Running advanced ML algorithms...</p>
-                      <p className="text-sm text-muted-foreground mt-2">Status: {analysisData.analysisStatus}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+                </div>
+              </div>
+              <div className="space-y-10 lg:col-span-5">
+                <div className="hidden lg:block">
+                  <VerdictPanel analysis={a} />
+                </div>
+                <ForensicsDetails analysis={a} />
+              </div>
             </div>
-          </div>
-        </div>
-      </div>
+          </>
+        )}
+      </main>
+      <SiteFooter />
+    </div>
+  )
+}
+
+function Empty({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="py-24">
+      <h1 className="display text-4xl text-ink">{title}</h1>
+      <p className="mt-3 max-w-xl text-graphite">{body}</p>
+      <Link href="/" className="mt-6 inline-block rounded-md bg-ink px-4 py-2 text-sm text-white">
+        Analyse a file
+      </Link>
     </div>
   )
 }

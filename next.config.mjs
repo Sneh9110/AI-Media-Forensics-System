@@ -4,8 +4,10 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
+  // standalone output = small self-contained server for the Docker image
+  output: "standalone",
   images: {
     unoptimized: true,
   },

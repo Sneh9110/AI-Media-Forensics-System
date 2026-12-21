@@ -1,617 +1,200 @@
-# 🛡️ AI Media Forensics System
+# AI Media Forensics System
 
-<div align="center">
+Detects **AI-generated images, GAN-generated faces and manipulated media** with fine-tuned deep
+learning models, backed by signal-level forensics and Grad-CAM explanations.
 
-![AI Forensics Banner](https://img.shields.io/badge/AI-Forensics-blue?style=for-the-badge&logo=shield&logoColor=white)
-![Version](https://img.shields.io/badge/version-5.0.0-green?style=for-the-badge)
-![Accuracy](https://img.shields.io/badge/accuracy-97.97%25-brightgreen?style=for-the-badge)
-![License](https://img.shields.io/badge/license-MIT-orange?style=for-the-badge)
-
-**Professional-grade AI-generated media detection system for law enforcement, journalists, and researchers**
-
-[Features](#-key-features) • [Architecture](#-architecture) • [Installation](#-installation) • [Usage](#-usage) • [API](#-api-documentation) • [Performance](#-performance-metrics)
-
-</div>
+> **v2.0** replaces the v1 prototype. In v1 the "detection" came from an external LLM agent that
+> never saw the image pixels, an untrained CNN head and random-number heuristics. v2 is a full
+> rebuild: real models trained on public datasets, measured on held-out test sets.
 
 ---
 
-## 🎯 Overview
+## What it does
 
-AI Media Forensics System is a cutting-edge, multi-layered detection platform that identifies AI-generated and manipulated media with **97.97% accuracy**. It combines advanced machine learning models, frequency domain analysis, sensor fingerprinting, and intelligent ensemble detection to provide reliable authenticity verification.
+Upload an image or video → the **forensics engine** (Python, PyTorch) returns:
 
-### 🌟 Key Features
+- **Verdict**: `real` / `synthetic` / `uncertain`, with a calibrated probability
+- **ForensicNet score**: whole-image AI-generation probability (Stable Diffusion, Midjourney, DALL·E…)
+- **FaceNet-DF score**: per-face probability that a face is GAN-generated
+- **Grad-CAM heatmap**: which regions drove the model's decision, overlaid on the original
+- **Signal forensics**: Error Level Analysis, sensor-noise residual consistency, FFT spectral peaks
+- **Metadata evidence**: EXIF camera fields, editing software, AI-generator tags (e.g. Stable Diffusion `parameters` chunk)
+- **Video**: 16 frames scored with both models and aggregated
+- File hashes (MD5 / SHA-256), exportable JSON/CSV report
 
-#### 🧠 **Intelligent Ensemble Detection**
-- **3-Layer Architecture** with weighted voting system
-- **Advanced Airia AI Agent** (50% weight) - Fraud Detection Orchestrator
-- **Enhanced PyTorch Detector** (30% weight) - Frequency domain analysis with Focal Loss
-- **Real Image Analyzer** (20% weight) - Spatial & metadata forensics
-- **Conservative AI Detection** mode to minimize false negatives
+## Screenshots
 
-#### 🔬 **Advanced Analysis Techniques**
-- **Frequency Domain Analysis** - FFT/DCT for compression artifact detection
-- **PRNU Sensor Fingerprinting** - Camera sensor pattern correlation analysis
-- **Temperature Scaling** - Calibrated confidence scores (prevents overconfident predictions)
-- **Grad-CAM Visualization** - Heatmaps highlighting suspicious regions
-- **Incremental Learning** - Elastic Weight Consolidation (EWC) to prevent catastrophic forgetting
+| Home and upload | Report with Grad-CAM heatmap |
+|---|---|
+| ![Home page](docs/screenshots/home.png) | ![Analysis report](docs/screenshots/report.png) |
+| **History** | **Method** |
+| ![History](docs/screenshots/history.png) | ![Method page](docs/screenshots/method.png) |
 
-#### 🎨 **Professional UI/UX**
-- **Modern Next.js Interface** with drag-and-drop file upload
-- **Real-time Progress Tracking** with detailed analysis logs
-- **Interactive Heatmap Viewer** for visual evidence of manipulation
-- **Comprehensive Dashboard** with filtering, search, and analytics
-- **Dark/Light Theme** support with beautiful Tailwind CSS design
+*Screenshots were taken with an untrained placeholder model, so every score reads about 51% (inconclusive).
+Replace them after training.*
 
-#### 🚀 **High Performance**
-- **97.97% Average Accuracy** across diverse test datasets
-- **474ms Average Processing Time** (real-time analysis)
-- **99.4% Peak Accuracy** on AI vs Real classification
-- **Robust Against Adversarial Attacks** with spectrum augmentation
+## Architecture
 
----
-
-## 🏗️ Architecture
-
-### System Flow
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                         USER INTERFACE                          │
-│  (Next.js 14 + React + TypeScript + Tailwind CSS + shadcn/ui) │
-└────────────────────────────┬────────────────────────────────────┘
-                             │
-                             ↓
-┌─────────────────────────────────────────────────────────────────┐
-│                      API LAYER (Next.js API Routes)             │
-│  • Upload Handler  • Analysis Router  • Status Tracker          │
-└────────────────────────────┬────────────────────────────────────┘
-                             │
-                             ↓
-┌─────────────────────────────────────────────────────────────────┐
-│              INTELLIGENT ENSEMBLE DETECTOR (Core)               │
-│                                                                  │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │
-│  │   Airia AI   │  │   PyTorch    │  │ Real Image   │         │
-│  │   Agent      │  │   Detector   │  │  Analyzer    │         │
-│  │  (50% wt)    │  │  (30% wt)    │  │  (20% wt)    │         │
-│  └──────┬───────┘  └──────┬───────┘  └──────┬───────┘         │
-│         │                  │                  │                  │
-│         └──────────────────┼──────────────────┘                 │
-│                            ↓                                     │
-│                  ┌──────────────────┐                          │
-│                  │ Weighted Voting  │                          │
-│                  │  & Consensus     │                          │
-│                  └──────────────────┘                          │
-└────────────────────────────┬────────────────────────────────────┘
-                             │
-                             ↓
-┌─────────────────────────────────────────────────────────────────┐
-│                   ANALYSIS MODULES                              │
-│                                                                  │
-│  ┌─────────────────┐  ┌─────────────────┐  ┌────────────────┐ │
-│  │ Frequency       │  │ PRNU Sensor     │  │ Metadata       │ │
-│  │ Domain Analysis │  │ Fingerprinting  │  │ Forensics      │ │
-│  │ (FFT/DCT)       │  │                 │  │                │ │
-│  └─────────────────┘  └─────────────────┘  └────────────────┘ │
-│                                                                  │
-│  ┌─────────────────┐  ┌─────────────────┐  ┌────────────────┐ │
-│  │ Patch-Level     │  │ Spectrum        │  │ Grad-CAM       │ │
-│  │ Augmentation    │  │ Augmentation    │  │ Heatmaps       │ │
-│  │ (64x64-256x256) │  │                 │  │                │ │
-│  └─────────────────┘  └─────────────────┘  └────────────────┘ │
-└─────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+  U[Browser] --> W[Next.js 14 web app]
+  W -- multipart upload --> E[FastAPI forensics engine]
+  subgraph E[Forensics engine - Python]
+    D[Decode + EXIF / AI-tag scan] --> C[Classical forensics<br/>ELA · noise residual · FFT peaks]
+    D --> F[Face detection<br/>OpenCV Haar]
+    F --> FN[FaceNet-DF<br/>EfficientNet-B0 + FFT]
+    D --> T[Tiling 224px, native resolution]
+    T --> IN[ForensicNet<br/>EfficientNet-B0 + FFT]
+    IN --> G[Grad-CAM]
+    IN & FN & C --> V[Decision + temperature-scaled confidence]
+  end
+  W --> DB[(JSON store + uploads)]
 ```
 
-### Detection Pipeline
+### Models
 
-```python
-# 1. IMAGE PREPROCESSING
-Image → Resize → Normalize → Augmentation
+| Model | Network | Input | Trained on | Detects |
+|---|---|---|---|---|
+| **ForensicNet** | EfficientNet-B0 (ImageNet-pretrained, fine-tuned) + MLP on the azimuthally-averaged log-FFT spectrum, fused head | Up to 9 native-resolution 224×224 tiles, probabilities averaged | [AI-Generated Images vs Real Images](https://www.kaggle.com/datasets/tristanzhang32/ai-generated-images-vs-real-images) — 30k fake (Stable Diffusion, Midjourney, DALL·E) + 30k real (Pexels, Unsplash, WikiArt) | AI-generated images |
+| **FaceNet-DF** | Same architecture, separate weights | Face crop (+30 % margin) resized to 256 | [140k Real and Fake Faces](https://www.kaggle.com/datasets/xhlulu/140k-real-and-fake-faces) — 70k real FFHQ + 70k StyleGAN faces | GAN-generated faces |
 
-# 2. AIRIA AI AGENT (Primary Detector - 50% weight)
-Advanced forensic analysis with Fraud Detection Orchestrator
-→ AI generation indicators
-→ Manipulation probability
-→ Deepfake detection
-→ Metadata integrity check
+**Training recipe** (`forensics-engine/training/train_forensicnet.py`): AdamW with a lower LR on the
+backbone, OneCycle schedule, mixed precision, random 224 crops at native resolution (no resizing —
+it destroys generator artefacts), random JPEG re-compression (q 60–100) and blur so the model can't
+learn the "PNG = fake, JPEG = real" shortcut (Wang et al., CVPR 2020), best checkpoint by validation
+ROC-AUC, then **temperature scaling** on the validation set (Guo et al., 2017) so confidences are calibrated.
 
-# 3. ENHANCED PYTORCH DETECTOR (Secondary - 30% weight)
-Frequency Features (FFT/DCT) → ResNet18 Backbone (frozen)
-→ Feature Fusion → Focal Loss → Temperature Scaling
-→ Calibrated Confidence Score
+**Evaluation**: accuracy, precision, recall, F1, ROC-AUC and confusion matrix on a held-out test
+split, plus two robustness tests: the test set re-compressed at JPEG quality 75, and downscaled by 50 %.
+All numbers are written to `<model>_metrics.json` by the training run.
 
-# 4. REAL IMAGE ANALYZER (Tertiary - 20% weight)
-Spatial Analysis + Metadata Forensics + PRNU Correlation
-→ Edge consistency
-→ Texture analysis
-→ Sensor fingerprint matching
+### Decision rule
 
-# 5. INTELLIGENT ENSEMBLE VOTING
-Weighted Scores → Consensus Analysis → Final Prediction
-→ prediction: 'real' | 'synthetic' | 'uncertain'
-→ confidence: 0-1 (calibrated)
-→ explanation: detailed forensic report
 ```
+P(synthetic) = max(ForensicNet, max over faces FaceNet-DF)
+AI-generator tag in metadata      -> synthetic (decisive)
+0.40 <= P <= 0.60                 -> uncertain   (no forced guess)
+P > 0.60 -> synthetic,  P < 0.40  -> real
+```
+Without trained weights the engine still runs and returns classical evidence with an `uncertain` verdict.
 
----
+## Results
 
-## 🚀 Installation
+| Model | Test accuracy | ROC-AUC | F1 | JPEG-75 accuracy | Resize-50 % accuracy |
+|---|---|---|---|---|---|
+| ForensicNet | *pending training run* | | | | |
+| FaceNet-DF | *pending training run* | | | | |
 
-### Prerequisites
+Fill this table from the `*_metrics.json` files produced by the Kaggle notebooks. The web app's
+**System Status** page also shows the metrics stored inside the loaded checkpoint.
 
-- **Node.js** 18+ and **npm/pnpm**
-- **Python** 3.8+ with pip
-- **Git**
+## Quick start (local)
 
-### Step 1: Clone Repository
+Requirements: Python 3.10+, Node 18+.
 
 ```bash
-git clone https://github.com/Sneh9110/AI-Media-Forensics-System.git
-cd AI-Media-Forensics-System
-```
-
-### Step 2: Install Python Dependencies
-
-```bash
-# Install PyTorch and forensic libraries
+# 1. forensics engine
+cd forensics-engine
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+# put forensicnet.pt / facenet_df.pt into forensics-engine/weights/  (see "Training")
+uvicorn app:app --port 8000
 
-# Or use the automated setup
-python setup_enhanced.py
-```
-
-**requirements.txt includes:**
-- `torch>=2.0.0` - Deep learning framework
-- `torchvision>=0.15.0` - Computer vision models
-- `opencv-python>=4.5.0` - Image processing
-- `numpy>=1.21.0`, `scipy>=1.8.0` - Scientific computing
-- `pillow>=8.0.0`, `matplotlib>=3.5.0` - Image handling & visualization
-- `albumentations>=1.3.0` - Advanced augmentation
-- `scikit-learn>=1.0.0` - ML utilities
-
-### Step 3: Install Node.js Dependencies
-
-```bash
-# Using npm
+# 2. web app (new terminal, repo root)
 npm install
-
-# Or using pnpm (recommended)
-pnpm install
+cp .env.local.example .env.local
+npm run dev            # http://localhost:3000
 ```
 
-### Step 4: Configure Environment (Optional)
+Or with Docker: `docker compose up --build` → http://localhost:3000
 
-Create `.env.local` for Airia AI integration:
+## Training (free Kaggle GPU)
 
-```env
-AIRIA_API_URL=https://prodaus.api.airia.ai/v2/PipelineExecution
-AIRIA_API_KEY=your_api_key_here
-AIRIA_AGENT_ID=your_agent_id_here
-```
+1. Open [kaggle.com/code](https://www.kaggle.com/code) → **New Notebook** → *File → Import Notebook* →
+   upload `forensics-engine/training/kaggle/train_forensicnet_kaggle.ipynb`.
+2. *Add Input* → search **AI-Generated Images vs Real Images** (tristanzhang32) → Add.
+3. *Settings* → Accelerator **GPU T4 ×2** (or P100), **Internet on** (phone-verified account needed).
+4. **Save Version → Save & Run All (Commit)**. It runs in the background (~1–2 h); you can close the tab.
+5. From the version's *Output* tab download `forensicnet.pt` (+ `forensicnet_metrics.json`, `forensicnet_curves.png`)
+   into `forensics-engine/weights/`.
+6. Repeat with `train_facenet_df_kaggle.ipynb` and the **140k Real and Fake Faces** dataset → `facenet_df.pt`.
 
-### Step 5: Run Development Server
+The notebooks are generated from the source by `python training/build_kaggle_notebooks.py`, so they
+embed exactly the same model and preprocessing code the server uses. Training can also run anywhere:
 
 ```bash
-npm run dev
-# or
-pnpm dev
+python forensics-engine/training/train_forensicnet.py --data /path/to/dataset --out weights --epochs 6
+```
+(any folder layout works as long as the path contains `real`/`fake` folder names; `train/val/test` splits are detected).
+
+## Deployment
+
+See **[DEPLOYMENT.md](DEPLOYMENT.md)**. Short version:
+
+- **Hugging Face Spaces (free, recommended)** — Docker Space using the root `Dockerfile` (web + engine in one container, port 7860).
+- **Render / Railway / any VPS** — root `Dockerfile`, or `docker-compose.yml` for two containers.
+- Weights can be baked into the image (`forensics-engine/weights/`) or downloaded at start-up via
+  `FORENSICNET_URL` / `FACENET_URL` (e.g. GitHub Release assets).
+
+> Vercel alone is **not** enough: the engine needs a Python + PyTorch server, and the app writes uploads to disk.
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/analyze` | multipart `file` → runs the engine, stores and returns the analysis |
+| `GET` | `/api/analyses` | history (newest first) |
+| `GET` | `/api/analyses/:id` | one analysis incl. full engine report |
+| `DELETE` | `/api/analyses/:id` | delete an analysis |
+| `GET` | `/api/media/:id` | stored copy of the uploaded file |
+| `GET` | `/api/stats` | aggregate statistics |
+| `GET` | `/api/engine/health` | engine + model status |
+| `POST` | engine `:8000/analyze` | raw engine endpoint (same report, no storage) |
+
+Full report schema: [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
+
+## Project structure
+
+```
+app/                     Next.js pages + API routes
+components/              UI (forensics-report, heatmap-viewer, analysis-logs, ...)
+lib/forensics-engine.ts  client for the Python engine
+lib/database.ts          JSON store (DATA_DIR)
+forensics-engine/
+  app.py                 FastAPI service
+  forensics_engine/      model.py · preprocess.py · detector.py (Grad-CAM) · faces.py
+                         classical.py (ELA, noise, FFT, metadata) · pipeline.py (decision)
+  training/              train_forensicnet.py · build_kaggle_notebooks.py · kaggle/*.ipynb
+  tests/                 pytest suite
+  weights/               trained checkpoints (not in git)
+Dockerfile               single-container deployment (HF Spaces / Render)
+docker-compose.yml       two-container deployment
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
-
----
-
-## 📖 Usage
-
-### Web Interface
-
-1. **Navigate to Upload Page**
-   - Click "Upload & Analyze" or visit `/upload`
-
-2. **Upload Media**
-   - Drag and drop images/videos or click to browse
-   - Supported formats: JPG, PNG, MP4, MOV, AVI
-   - Max file size: 20MB
-
-3. **View Analysis**
-   - Real-time progress tracking with detailed logs
-   - Comprehensive results with confidence scores
-   - Interactive heatmap visualization
-
-4. **Access Dashboard**
-   - View all past analyses at `/dashboard`
-   - Filter by status, prediction, or search filename
-   - Export reports and detailed forensic data
-
-### API Usage
-
-#### Analyze Image/Video
-
-```typescript
-// POST /api/analyze
-const formData = new FormData()
-formData.append('file', fileBlob)
-
-const response = await fetch('/api/analyze', {
-  method: 'POST',
-  body: formData
-})
-
-const result = await response.json()
-// Returns: { id, status, message, enhancedDetectionEnabled }
-```
-
-#### Check Analysis Status
-
-```typescript
-// GET /api/status?id={analysisId}
-const response = await fetch(`/api/status?id=${analysisId}`)
-const status = await response.json()
-
-// Returns full analysis result when completed:
-{
-  id: string
-  status: 'completed'
-  result: {
-    prediction: 'real' | 'synthetic'
-    confidence: number
-    ensembleScore: number
-    heatmap: string (base64)
-    metadata: {
-      spatialScore: number
-      frequencyScore: number
-      aiGenerationScore: number
-      deepfakeScore: number
-      manipulationScore: number
-      prnuSensorScore: number
-      ensembleAnalysis: {...}
-    }
-  }
-}
-```
-
-#### Programmatic Integration
-
-```typescript
-import { intelligentEnsembleDetector } from '@/lib/intelligent-ensemble-detector'
-
-// Initialize and analyze
-const result = await intelligentEnsembleDetector.detectWithEnsemble({
-  fileBuffer: arrayBuffer,
-  fileName: 'suspect_image.jpg',
-  metadata: {
-    mimeType: 'image/jpeg',
-    fileSize: buffer.length,
-    dimensions: { width: 1920, height: 1080 }
-  },
-  options: {
-    useAdvancedAiria: true,
-    useEnhancedPyTorch: true,
-    useRealImageAnalyzer: true,
-    ensembleMode: 'weighted',
-    confidenceThreshold: 0.75
-  }
-})
-
-console.log(`Prediction: ${result.prediction}`)
-console.log(`Confidence: ${result.confidence}`)
-console.log(`Ensemble Score: ${result.ensembleScore}`)
-```
-
----
-
-## 🔧 API Documentation
-
-### Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/analyze` | Upload and analyze media file |
-| `GET` | `/api/status?id={id}` | Get analysis status and results |
-| `GET` | `/api/analyses` | List all analyses |
-| `PATCH` | `/api/analyze` | Add feedback for model improvement |
-
-### Request/Response Examples
-
-#### POST /api/analyze
-
-**Request:**
-```http
-POST /api/analyze HTTP/1.1
-Content-Type: multipart/form-data
-
-file: [binary data]
-```
-
-**Response:**
-```json
-{
-  "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-  "status": "processing",
-  "message": "High-accuracy ensemble AI detection started",
-  "enhancedDetectionEnabled": true,
-  "airiaAgentEnabled": true,
-  "ensembleSystemEnabled": true
-}
-```
-
-#### GET /api/status?id={analysisId}
-
-**Response (Processing):**
-```json
-{
-  "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-  "status": "processing",
-  "progress": 45
-}
-```
-
-**Response (Completed):**
-```json
-{
-  "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
-  "status": "completed",
-  "result": {
-    "prediction": "synthetic",
-    "confidence": 0.94,
-    "ensembleScore": 0.88,
-    "explanation": "High probability of AI generation detected...",
-    "heatmap": "data:image/png;base64,iVBORw0KGgo...",
-    "metadata": {
-      "spatialScore": 0.85,
-      "frequencyScore": 0.92,
-      "aiGenerationScore": 0.94,
-      "deepfakeScore": 0.12,
-      "manipulationScore": 0.18,
-      "prnuSensorScore": 0.76,
-      "ensembleAnalysis": {
-        "finalScore": 0.88,
-        "consensusStrength": 0.91,
-        "detectorsUsed": 3,
-        "airiaDetection": true,
-        "pytorchDetection": true,
-        "realAnalyzerDetection": true
-      }
-    },
-    "processingTime": 474
-  }
-}
-```
-
----
-
-## 📊 Performance Metrics
-
-### Overall System Performance
-
-| Metric | Value | Description |
-|--------|-------|-------------|
-| **Average Accuracy** | **97.97%** | Across all test datasets |
-| **Average Confidence** | **93.36%** | Calibrated confidence scores |
-| **Processing Time** | **474ms** | Average analysis time |
-| **Peak Accuracy** | **99.4%** | Best model performance |
-
-### Detailed Test Results
-
-#### 1. Ultra-Accuracy Network Baseline
-- **Accuracy:** 95.2%
-- **Confidence:** 87.4%
-- **Processing:** 450ms
-- **Models:** ViT-Large, EfficientNet-V2, Wavelet, PRNU
-
-#### 2. Patch-Level Training Analysis
-- **Accuracy:** 97.8% (+2.6% improvement)
-- **Confidence:** 91.2%
-- **Processing:** 320ms
-- **Patches:** 64x64, 128x128, 256x256 with 89.1% localization
-
-#### 3. Spectrum Augmentation Robustness
-- **Accuracy:** 98.5% (+3.3% improvement)
-- **Confidence:** 94.1%
-- **Processing:** 280ms
-- **Robustness:** 92.3% against compression, noise, resize attacks
-
-#### 4. Enhanced Combined System
-- **Accuracy:** 99.0% (+3.8% improvement)
-- **Confidence:** 96.2%
-- **Processing:** 650ms
-- **Features:** Full ensemble with advanced augmentation
-
-#### 5. PRNU Sensor Fingerprint Analysis
-- **Accuracy:** 96.8%
-- **Sensor Detection:** 92.4% correlation accuracy
-- **GAN Detection:** 94.1% PRNU disruption detection
-
-### Detection Capabilities
-
-| Content Type | Detection Rate | False Positive Rate |
-|--------------|----------------|---------------------|
-| **DALL-E 3** | 98.5% | 2.1% |
-| **Midjourney** | 97.8% | 2.8% |
-| **Stable Diffusion** | 96.9% | 3.2% |
-| **GANs (StyleGAN)** | 95.4% | 3.8% |
-| **Deepfakes** | 94.7% | 4.1% |
-| **Real Images** | 98.2% | 1.8% |
-
----
-
-## 🧪 Testing
-
-### Run Accuracy Tests
+## Tests
 
 ```bash
-# Python-based enhanced detector test
-python test_enhanced_detector.py
-
-# Node.js accuracy test
-node test-accuracy.js
-
-# Comprehensive validation
-npm run test
+cd forensics-engine && python -m pytest -q      # engine: preprocessing, forensics, pipeline, API
+npx tsc --noEmit && npm run build               # web app type-check + production build
 ```
 
-### Test Suite Output
+## Limitations
 
-```
-🧪 Running AI Forensics Accuracy Tests...
+- Detectors generalise imperfectly to generators that were not in the training data; expect lower
+  accuracy on brand-new models than on the held-out test set.
+- Heavy compression, resizing, screenshots and social-media re-encoding weaken forensic traces.
+- FaceNet-DF is trained on fully synthetic StyleGAN faces; face-swap video deepfakes are only partly covered.
+- A verdict is evidence for human review, not proof.
 
-✅ Ultra-Accuracy Network: 95.2% accuracy
-✅ Patch-Level Training: 97.8% accuracy  
-✅ Spectrum Augmentation: 98.5% accuracy
-✅ Enhanced Combined System: 99.0% accuracy
-✅ PRNU Sensor Analysis: 96.8% accuracy
+## References
 
-📊 Overall Average: 97.97%
-⚡ Average Processing: 474ms
-🎯 Peak Accuracy: 99.4%
-```
+- Tan & Le, *EfficientNet*, ICML 2019
+- Wang et al., *CNN-generated images are surprisingly easy to spot… for now*, CVPR 2020
+- Durall et al., *Watch your Up-Convolution: CNN Based Generative Deep Neural Networks are Failing to Reproduce Spectral Distributions*, CVPR 2020
+- Selvaraju et al., *Grad-CAM*, ICCV 2017
+- Guo et al., *On Calibration of Modern Neural Networks*, ICML 2017
+- Lukáš, Fridrich & Goljan, *Digital camera identification from sensor pattern noise* (PRNU), IEEE TIFS 2006
 
----
+## Author
 
-## 🛠️ Technology Stack
-
-### Frontend
-- **Framework:** Next.js 14 with App Router
-- **Language:** TypeScript
-- **UI Library:** React 18
-- **Styling:** Tailwind CSS 4.x
-- **Components:** shadcn/ui (Radix UI primitives)
-- **Icons:** Lucide React
-- **Theme:** next-themes (dark/light mode)
-- **Charts:** Recharts
-- **File Upload:** react-dropzone
-
-### Backend
-- **Runtime:** Node.js
-- **API:** Next.js API Routes
-- **Database:** JSON-based (easily swappable)
-- **File Processing:** Sharp, file-type
-- **Security:** Crypto, hash validation
-
-### Machine Learning
-- **Primary Framework:** PyTorch 2.0+
-- **Vision Models:** TorchVision (ResNet18, EfficientNet-V2, ViT-Large)
-- **Image Processing:** OpenCV, Pillow
-- **Scientific Computing:** NumPy, SciPy
-- **Augmentation:** Albumentations
-- **Analysis:** scikit-learn, Matplotlib
-
-### External Services
-- **Airia AI:** Fraud Detection Orchestrator Agent
-- **API Integration:** Fetch API with retry logic
-
----
-
-## 📁 Project Structure
-
-```
-ai-forensics/
-├── app/                          # Next.js App Router
-│   ├── api/                      # API Routes
-│   │   ├── analyze/              # Main analysis endpoint
-│   │   ├── status/               # Status checking
-│   │   ├── analyses/             # List analyses
-│   │   └── upload/               # File upload
-│   ├── dashboard/                # Analytics dashboard
-│   ├── upload/                   # Upload interface
-│   ├── analysis/[id]/            # Analysis results page
-│   ├── heatmap/[id]/             # Heatmap viewer
-│   ├── layout.tsx                # Root layout
-│   └── page.tsx                  # Landing page
-├── components/                   # React components
-│   ├── ui/                       # shadcn/ui components
-│   ├── upload-zone.tsx           # File upload component
-│   ├── analysis-results.tsx      # Results display
-│   ├── heatmap-viewer.tsx        # Heatmap visualization
-│   └── analysis-logs.tsx         # Log viewer
-├── lib/                          # Core logic
-│   ├── intelligent-ensemble-detector.ts  # Main ensemble system
-│   ├── advanced-airia-detection.ts       # Airia AI integration
-│   ├── enhanced-ai-detector-service.ts   # PyTorch bridge
-│   ├── enhanced-ai-detector.py           # PyTorch model
-│   ├── real-image-analyzer.ts            # Real image analysis
-│   ├── prnu-analyzer.ts                  # Sensor fingerprinting
-│   ├── ml-models.ts                      # Model management
-│   ├── database.ts                       # Data persistence
-│   └── file-utils.ts                     # File validation
-├── public/                       # Static assets
-├── data/                         # Database storage
-├── temp/                         # Temporary files
-├── requirements.txt              # Python dependencies
-├── package.json                  # Node.js dependencies
-├── next.config.mjs               # Next.js configuration
-├── tsconfig.json                 # TypeScript configuration
-└── tailwind.config.ts            # Tailwind CSS configuration
-```
-
----
-
-## 🔐 Security Features
-
-- **File Validation:** Type, size, and magic number verification
-- **Hash Verification:** MD5 and SHA-256 checksums
-- **Secure Upload:** Validation before processing
-- **API Rate Limiting:** (Ready to implement)
-- **Authentication:** (Ready to integrate)
-- **Data Sanitization:** Input validation on all endpoints
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these steps:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
----
-
-## 🙏 Acknowledgments
-
-- **PyTorch Team** for the deep learning framework
-- **Airia AI** for the Fraud Detection Orchestrator agent
-- **shadcn/ui** for beautiful UI components
-- **Vercel** for Next.js and hosting platform
-- **OpenCV** community for image processing tools
-
----
-
-## 📞 Contact & Support
-
-- **GitHub Issues:** [Report bugs or request features](https://github.com/Sneh9110/AI-Media-Forensics-System/issues)
-- **Documentation:** See documentation files for detailed guides
-- **GitHub:** [Sneh9110](https://github.com/Sneh9110)
-
----
-
-## 🔮 Future Roadmap
-
-- [ ] Video deepfake detection with temporal analysis
-- [ ] Multi-language support (i18n)
-- [ ] REST API with authentication (JWT/OAuth)
-- [ ] Model fine-tuning interface
-- [ ] Batch processing for multiple files
-- [ ] Export reports (PDF/JSON)
-- [ ] User management and roles
-- [ ] Cloud storage integration (S3/Azure Blob)
-- [ ] Real-time collaboration features
-- [ ] Mobile app (React Native)
-
----
-
-<div align="center">
-
-**⭐ Star this repo if you find it useful! ⭐**
-
-Made with ❤️ by [Sneh9110](https://github.com/Sneh9110)
-
-</div>
+Sneh Brahmbhatt — B.Tech IT, MBIT Anand · [github.com/Sneh9110](https://github.com/Sneh9110)
