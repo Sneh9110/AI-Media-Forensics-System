@@ -6,9 +6,8 @@ The system has two processes: the **Next.js web app** and the **Python forensics
 
 ## 0. Weights
 
-`forensics-engine/weights/forensicnet.pt` (the trained image model) is committed to the repo,
-so every option below works out of the box. When the face model is trained, add
-`facenet_df.pt` to the same folder. Alternatively, set `FORENSICNET_URL` / `FACENET_URL`
+Both trained models (`forensics-engine/weights/forensicnet.pt` and `facenet_df.pt`) are
+committed to the repo, so every option below works out of the box. Alternatively, set `FORENSICNET_URL` / `FACENET_URL`
 to download checkpoints at start-up.
 
 ## Option A — Hugging Face Spaces (free, recommended)
