@@ -12,7 +12,7 @@ const CHECKS = [
   {
     name: "FaceNet-DF",
     looks: "Each face: GAN-generated faces that look real at a glance.",
-    how: "Faces are located, cropped and scored by a second network trained on 140k real and StyleGAN faces.",
+    how: "Faces are located, cropped and scored by a second network trained on 140k real and StyleGAN faces. 99.5% accuracy on 20,000 held-out faces.",
   },
   {
     name: "Frequency peaks",

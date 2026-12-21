@@ -160,7 +160,25 @@ export default function MethodPage() {
                   <tr><td className="py-2 pr-4 font-sans text-ink">Resized to half resolution</td><td className="py-2 text-right">90.5%</td><td className="py-2 text-right">0.968</td></tr>
                 </tbody>
               </table>
+              <table className="mt-6 w-full text-left text-sm">
+                <thead className="border-b border-ink text-graphite">
+                  <tr>
+                    <th className="py-2 pr-4 font-normal">FaceNet-DF, 20,000 held-out faces</th>
+                    <th className="py-2 text-right font-normal">Accuracy</th>
+                    <th className="py-2 text-right font-normal">ROC-AUC</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rule font-mono">
+                  <tr><td className="py-2 pr-4 font-sans text-ink">As provided</td><td className="py-2 text-right">99.5%</td><td className="py-2 text-right">1.000</td></tr>
+                  <tr><td className="py-2 pr-4 font-sans text-ink">Re-compressed as JPEG (quality 75)</td><td className="py-2 text-right">98.6%</td><td className="py-2 text-right">1.000</td></tr>
+                  <tr><td className="py-2 pr-4 font-sans text-ink">Resized to half resolution</td><td className="py-2 text-right">97.8%</td><td className="py-2 text-right">0.999</td></tr>
+                </tbody>
+              </table>
             </div>
+            <P>
+              The face score is high because the face test is narrow: real FFHQ photos against StyleGAN faces made by
+              the same pipeline. Face swaps and faces from newer diffusion models are not part of it.
+            </P>
             <P>
               Training applies random JPEG compression and blur to every image, real or fake, so the network cannot
               learn the shortcut that generated images are PNG files and photographs are JPEGs. Each model is scored on
