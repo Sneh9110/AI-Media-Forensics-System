@@ -1,0 +1,118 @@
+{
+  "summary": {
+    "task": "face",
+    "dataset": "140k Real and Fake Faces (Kaggle: xhlulu/140k-real-and-fake-faces)",
+    "split_sizes": {
+      "train": 100000,
+      "val": 20000,
+      "test": 20000
+    },
+    "epochs": 4,
+    "test_accuracy": 0.9954,
+    "test_roc_auc": 1.0,
+    "test_f1": 0.9954,
+    "trained_at": "2026-12-21 17:38",
+    "hardware": "Kaggle GPU T4 x2"
+  },
+  "results": {
+    "temperature": 1.0406233072280884,
+    "val": {
+      "n": 20000,
+      "accuracy": 0.9955,
+      "precision": 0.9916,
+      "recall": 0.9995,
+      "f1": 0.9955,
+      "roc_auc": 1.0,
+      "confusion_matrix": {
+        "tn": 9915,
+        "fp": 85,
+        "fn": 5,
+        "tp": 9995
+      }
+    },
+    "test": {
+      "n": 20000,
+      "accuracy": 0.9954,
+      "precision": 0.9916,
+      "recall": 0.9993,
+      "f1": 0.9954,
+      "roc_auc": 1.0,
+      "confusion_matrix": {
+        "tn": 9915,
+        "fp": 85,
+        "fn": 7,
+        "tp": 9993
+      }
+    },
+    "test_jpeg75": {
+      "n": 20000,
+      "accuracy": 0.9855,
+      "precision": 0.9729,
+      "recall": 0.9987,
+      "f1": 0.9856,
+      "roc_auc": 0.9997,
+      "confusion_matrix": {
+        "tn": 9722,
+        "fp": 278,
+        "fn": 13,
+        "tp": 9987
+      }
+    },
+    "test_resize50": {
+      "n": 20000,
+      "accuracy": 0.9781,
+      "precision": 0.965,
+      "recall": 0.9923,
+      "f1": 0.9785,
+      "roc_auc": 0.9988,
+      "confusion_matrix": {
+        "tn": 9640,
+        "fp": 360,
+        "fn": 77,
+        "tp": 9923
+      }
+    }
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.2498,
+      "minutes": 18.1,
+      "accuracy": 0.9895,
+      "precision": 0.9829,
+      "recall": 0.9962,
+      "f1": 0.9895,
+      "roc_auc": 0.9996
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.0574,
+      "minutes": 6.9,
+      "accuracy": 0.9954,
+      "precision": 0.9932,
+      "recall": 0.9976,
+      "f1": 0.9954,
+      "roc_auc": 0.9999
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.0327,
+      "minutes": 6.8,
+      "accuracy": 0.9955,
+      "precision": 0.9916,
+      "recall": 0.9995,
+      "f1": 0.9955,
+      "roc_auc": 1.0
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.0214,
+      "minutes": 6.9,
+      "accuracy": 0.9975,
+      "precision": 0.9958,
+      "recall": 0.9992,
+      "f1": 0.9975,
+      "roc_auc": 1.0
+    }
+  ]
+}

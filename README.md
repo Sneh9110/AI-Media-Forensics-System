@@ -85,7 +85,7 @@ Measured on held-out test images that were never used for training or model sele
 | Model | Test images | Accuracy | ROC-AUC | F1 | Precision | Recall | JPEG-75 accuracy | Resize-50 % accuracy |
 |---|---|---|---|---|---|---|---|---|
 | **ForensicNet** | 12,000 (6k real, 6k AI) | **94.35 %** | **0.987** | 0.944 | 0.941 | 0.947 | 94.03 % | 90.48 % |
-| FaceNet-DF | | *training pending* | | | | | | |
+| **FaceNet-DF** | 20,000 (10k real, 10k GAN faces) | **99.54 %** | **1.000** | 0.995 | 0.992 | 0.999 | 98.55 % | 97.81 % |
 
 **ForensicNet**: trained on Kaggle (GPU T4 ×2) for 6 epochs, about 7 hours, on
 [AI-Generated Images vs Real Images](https://www.kaggle.com/datasets/tristanzhang32/ai-generated-images-vs-real-images)
@@ -95,6 +95,20 @@ Test confusion matrix: 5,641 true negatives, 359 false positives, 319 false nega
 ![ForensicNet training curves](docs/results/forensicnet_curves.png)
 
 Full numbers: [`docs/results/forensicnet_metrics.json`](docs/results/forensicnet_metrics.json).
+
+**FaceNet-DF**: trained on Kaggle (GPU T4 ×2) for 4 epochs, about 40 minutes, on
+[140k Real and Fake Faces](https://www.kaggle.com/datasets/xhlulu/140k-real-and-fake-faces)
+(100,000 train / 20,000 validation / 20,000 test). Calibration temperature 1.041.
+Test confusion matrix: 9,915 true negatives, 85 false positives, 7 false negatives, 9,993 true positives.
+
+![FaceNet-DF training curves](docs/results/facenet_df_curves.png)
+
+Full numbers: [`docs/results/facenet_df_metrics.json`](docs/results/facenet_df_metrics.json).
+
+**Reading the face score:** 99.5 % is high because the task is narrow: aligned FFHQ photos against
+StyleGAN2 faces from the same 1024 px pipeline. It says the network has learned StyleGAN's fingerprints,
+not that it catches every face deepfake. Face swaps, newer diffusion-made faces and heavily processed
+selfies are outside this test set. Compression and resizing cost 1–2 points, mostly as extra false positives.
 
 **What the robustness tests show:** JPEG re-compression barely matters (−0.3 points), thanks to the
 JPEG augmentation in training. Halving the resolution costs about 4 points, mostly by missing AI images
@@ -114,7 +128,7 @@ Requirements: Python 3.10+, Node 18+.
 cd forensics-engine
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-# forensicnet.pt is already in forensics-engine/weights/; add facenet_df.pt after training
+# both trained models are already in forensics-engine/weights/
 uvicorn app:app --port 8000
 
 # 2. web app (new terminal, repo root)
