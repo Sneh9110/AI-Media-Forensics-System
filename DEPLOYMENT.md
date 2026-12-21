@@ -4,15 +4,12 @@ The system has two processes: the **Next.js web app** and the **Python forensics
 (FastAPI + PyTorch, CPU is fine). They can run in one container (root `Dockerfile`) or two
 (`docker-compose.yml`).
 
-## 0. Get the weights
+## 0. Weights
 
-Train with the Kaggle notebooks (see README → Training) and either
-
-- copy `forensicnet.pt` and `facenet_df.pt` into `forensics-engine/weights/` before building, or
-- upload them as assets of a GitHub Release (e.g. tag `v2.0.0`) and set
-  `FORENSICNET_URL` / `FACENET_URL` to the asset URLs; the engine downloads them on start-up.
-
-Without weights the app still runs and shows classical evidence with an "uncertain" verdict.
+`forensics-engine/weights/forensicnet.pt` (the trained image model) is committed to the repo,
+so every option below works out of the box. When the face model is trained, add
+`facenet_df.pt` to the same folder. Alternatively, set `FORENSICNET_URL` / `FACENET_URL`
+to download checkpoints at start-up.
 
 ## Option A — Hugging Face Spaces (free, recommended)
 
@@ -35,7 +32,7 @@ Free CPU Spaces have 2 vCPU / 16 GB RAM, which is plenty for EfficientNet-B0 inf
    app_port: 7860
    ---
    ```
-4. *Settings → Variables*: add `FORENSICNET_URL` and `FACENET_URL` (or commit the weights with Git LFS).
+4. Nothing else to configure: the weights are part of the repo.
 5. The Space builds the root `Dockerfile` and serves the app on port 7860.
 
 Note: Space storage is ephemeral — the analysis history resets when the Space restarts.

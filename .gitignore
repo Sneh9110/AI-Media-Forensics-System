@@ -100,5 +100,7 @@ next-env.d.ts
 data/database.json
 data/uploads/
 
-# Trained weights are distributed as release assets / Kaggle outputs, not in git
+# Trained weights: only the released checkpoints are committed (each < 100 MB)
 forensics-engine/weights/*.pt
+!forensics-engine/weights/forensicnet.pt
+!forensics-engine/weights/facenet_df.pt
